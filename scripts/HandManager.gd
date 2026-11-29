@@ -21,6 +21,7 @@ func setup_deck(deck_id: String) -> void:
 	draw_pile = CardDatabase.get_deck(deck_id)
 	draw_pile.shuffle()
 	discard_pile.clear()
+	_emit_piles_changed()
 
 # Pioche une carte et l'ajoute à la main. Si la pioche est vide, la défausse
 # est mélangée pour former une nouvelle pioche. Renvoie false si les deux
@@ -38,11 +39,16 @@ func draw_card() -> bool:
 	new_card.init_card(draw_pile.pop_back())
 	new_card.visible = true
 	_set_Separation()
+	_emit_piles_changed()
 	return true
 
 # Une carte jouée part dans la défausse.
 func _on_card_played(card_data: CardData) -> void:
 	discard_pile.append(card_data)
+	_emit_piles_changed()
+
+func _emit_piles_changed() -> void:
+	EventBus.piles_changed.emit(draw_pile.size(), discard_pile.size())
 
 
 func _remove_card(card: Card):

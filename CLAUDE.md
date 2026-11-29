@@ -47,7 +47,9 @@ FightManager (Node2D, FightManager.gd)      ← scène principale, orchestre le 
 ├── CombatUI (Control, CombatUI.gd)
 │   ├── EndTurnButton
 │   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
-│   └── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
+│   ├── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
+│   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
+│   └── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
 ├── Enemy_Container      ← instances de Enemy.tscn
 ├── Character_Container  ← instances de Character.tscn
 ├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
@@ -82,6 +84,8 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `_set_Separation()` : si la largeur totale des cartes dépasse 2/3 de la largeur du viewport, applique une séparation négative pour les faire se chevaucher ; sinon séparation de 4 px. La largeur d'une carte est mesurée une seule fois par `_get_card_width()` (instance temporaire aussitôt libérée), puis mise en cache.
 - `_on_sort_children()` : à chaque réagencement du conteneur, émet `EventBus.hand_update` pour que chaque carte mémorise sa position de repos.
 
+**`CardPile.gd` (classe `CardPile`)** : affichage d'une pile face cachée (pioche ou défausse). `set_count(n)` dessine jusqu'à `max_layers` couches décalées de `layer_offset` pour donner du volume, un contour estompé si la pile est vide, et un label « Pioche : n ». Le dos de carte est un placeholder (`Panel` + `StyleBoxFlat`, couleurs exportées), construit par code. `CombatUI` met les deux piles à jour sur `EventBus.piles_changed`, émis par `HandManager` à chaque `setup_deck()`, `draw_card()` et carte défaussée.
+
 **`CardUI.gd` (classe `Card`)** : comportement d'une carte dans la main.
 - `hand_update` → mémorise `x_position_base` / `y_position_base` (position de repos).
 - Survol (`mouse_entered/exited`) → tween d'échelle (`hover_scale`) et de hauteur (`hover_up`), `z_index` à 10.
@@ -90,7 +94,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `execute_card(caster, target)` → exécute chaque `CardActionData` de `data.base_actions`, émet `EventBus.card_played(data)` (→ défausse), puis `queue_free()`.
 
 ### Autoloads (singletons)
-- **`EventBus`** : bus de signaux global découplant UI et logique. Signaux : `card_pressed`, `card_selected`, `card_played`, `hand_update`, `character_pressed`, `enemy_pressed`, `end_turn_pressed`.
+- **`EventBus`** : bus de signaux global découplant UI et logique. Signaux : `card_pressed`, `card_selected`, `card_played`, `piles_changed`, `hand_update`, `character_pressed`, `enemy_pressed`, `end_turn_pressed`.
 - **`CardDatabase`** : dictionnaire `id → CardData` (`cards`, via `get_card(id)`) + decks de départ (`starter_decks` : liste d'ids, une entrée par exemplaire), via `get_deck(id)`. Seul le deck `"starter"` existe (10 Pistolets).
 - **`EnemyDatabase`** : dictionnaire `id → EnemyData` (`enemies`) + groupes de rencontres (`encounter_groups`), via `get_encounter(id)`. Un id de rencontre ou d'ennemi inconnu déclenche un `push_error` (visible dans le débogueur) au lieu d'être ignoré. Seul `goblin` existe : il remplit toutes les rencontres en attendant d'autres ennemis.
 
