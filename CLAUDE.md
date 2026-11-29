@@ -73,9 +73,9 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
     ├── CostBaseSprite    (TextureRect)  pastille de coût (mana.png)
     ├── ValueBaseSprite   (TextureRect)  pastille de valeur (mana.png)
     ├── CardImage         (TextureRect)  ← CardData.texture (Web-700.png par défaut)
-    ├── CostLabel         (Label)        ← CardData.cost_value
+    ├── CostLabel         (Label)        ← CardData.cost_value (centré sur sa pastille, sans retour à la ligne)
     ├── CardLabel         (Label)        ← CardData.name
-    ├── ValueLabel        (Label)        ← CardData.get_display_value()
+    ├── ValueLabel        (Label)        ← CardData.get_display_value() (idem)
     └── CardDescription   (Label)        ← CardData.Description
 ```
 

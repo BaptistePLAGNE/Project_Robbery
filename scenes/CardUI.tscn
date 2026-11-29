@@ -79,13 +79,13 @@ metadata/_edit_use_anchors_ = true
 custom_minimum_size = Vector2(5, 0)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.097345136
+anchor_left = 0.0528169
 anchor_top = 0.037605103
-anchor_right = 0.14159292
+anchor_right = 0.17424648
 anchor_bottom = 0.11908283
 text = "1"
 label_settings = SubResource("LabelSettings_s2oda")
-autowrap_mode = 2
+horizontal_alignment = 1
 metadata/_edit_use_anchors_ = true
 
 [node name="CardLabel" type="Label" parent="." unique_id=1769288365]
@@ -106,15 +106,14 @@ metadata/_edit_use_anchors_ = true
 custom_minimum_size = Vector2(5, 0)
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.8584071
+anchor_left = 0.81000006
 anchor_top = 0.037605103
-anchor_right = 0.912119
+anchor_right = 0.9440001
 anchor_bottom = 0.119452216
-offset_right = 0.05027771
 offset_bottom = -0.058937073
 text = "1"
 label_settings = SubResource("LabelSettings_xj2v5")
-autowrap_mode = 3
+horizontal_alignment = 1
 metadata/_edit_use_anchors_ = true
 
 [node name="CardDescription" type="Label" parent="." unique_id=266755688]
