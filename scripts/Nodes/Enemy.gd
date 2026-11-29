@@ -73,6 +73,9 @@ func _update_intent_ui() -> void:
 			intent_label.set_text("?")
 
 func execute_turn(player_node: Node2D):
+	# Début du tour de l'ennemi : son bouclier disparaît avant qu'il n'agisse
+	# (même règle que les personnages au début du tour du joueur).
+	reset_shield()
 	if current_action:
 		current_action.execute(self, player_node)
 	
@@ -91,6 +94,10 @@ func take_damage(base_value: int) -> void:
 
 func defend(base_value: int) -> void:
 	current_shield = current_shield + base_value
+	_update_shield_ui()
+
+func reset_shield() -> void:
+	current_shield = 0
 	_update_shield_ui()
 
 # Indication du bouclier, sous l'ennemi.
