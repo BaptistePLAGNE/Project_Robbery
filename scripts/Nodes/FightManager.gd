@@ -44,6 +44,7 @@ func _on_card_selected(card: Card):
 	else:
 		card_selected = null
 	EventBus.card_selected.emit(card_selected)
+	_update_selection_hint()
 	
 	
 # null = vider la sélection ; sinon, ajoute ou retire le personnage de la
@@ -62,12 +63,34 @@ func _on_character_selected(character: Character):
 		pin.position = Vector2(character.position.x, character.position.y-100)
 		pin.visible = true
 		_selection_pins[character] = pin
+	_update_selection_hint()
 
 func _clear_character_selection() -> void:
 	for pin in _selection_pins.values():
 		pin.queue_free()
 	_selection_pins.clear()
 	selected_characters.clear()
+	_update_selection_hint()
+
+# Tant qu'une carte est sélectionnée et que le nombre de personnages ne
+# correspond pas à son coût, un message rouge (non bloquant) l'indique.
+func _update_selection_hint() -> void:
+	if card_selected == null:
+		CombatUI.set_selection_hint("")
+		return
+
+	var cost: int = card_selected.data.cost_value
+	var selected: int = selected_characters.size()
+	var available: int = _get_alive_characters().filter(func(c: Character): return c.available).size()
+
+	if available < cost:
+		CombatUI.set_selection_hint("Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))" % [card_selected.data.name, cost, available])
+	elif selected < cost:
+		CombatUI.set_selection_hint("Sélectionnez encore %d personnage(s) pour jouer « %s »" % [cost - selected, card_selected.data.name])
+	elif selected > cost:
+		CombatUI.set_selection_hint("Trop de personnages : retirez-en %d pour jouer « %s »" % [selected - cost, card_selected.data.name])
+	else:
+		CombatUI.set_selection_hint("")
 
 # Énergie = personnages vivants encore disponibles ce tour.
 func _update_energy() -> void:
