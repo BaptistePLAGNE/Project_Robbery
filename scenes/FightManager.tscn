@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b8668qndbfufc"]
 
-[ext_resource type="Script" uid="uid://bm4t8jaq3r3h1" path="res://scripts/FightManager.gd" id="1_iyj1w"]
+[ext_resource type="Script" uid="uid://bm4t8jaq3r3h1" path="res://scripts/Nodes/FightManager.gd" id="1_iyj1w"]
 [ext_resource type="PackedScene" uid="uid://btokkvp83v4an" path="res://scenes/CombatUI.tscn" id="2_sjbs0"]
 [ext_resource type="Texture2D" uid="uid://2cy3ifsprkbb" path="res://sprite/Player_Selected.png" id="3_jg1jg"]
 

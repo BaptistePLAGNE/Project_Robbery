@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://btokkvp83v4an"]
 
-[ext_resource type="Script" uid="uid://8ggetju4r4wc" path="res://scripts/CombatUI.gd" id="1_lb4i6"]
+[ext_resource type="Script" uid="uid://8ggetju4r4wc" path="res://scripts/Nodes/CombatUI.gd" id="1_lb4i6"]
 [ext_resource type="PackedScene" uid="uid://bawby2csrfblw" path="res://scenes/HandManager.tscn" id="2_fmhf8"]
-[ext_resource type="Script" path="res://scripts/CardPile.gd" id="3_cpile"]
+[ext_resource type="Script" path="res://scripts/Nodes/CardPile.gd" id="3_cpile"]
 
 [node name="CombatUI" type="Control" unique_id=585082101]
 custom_minimum_size = Vector2(150, 0)

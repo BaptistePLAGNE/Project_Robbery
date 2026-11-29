@@ -36,7 +36,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 ```
 project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader Character.gdshader)
-scripts/                 Scripts attachés aux scènes
+scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, CombatUI, HandManager, CardUI, CardPile, Enemy, character)
 scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase
 scripts/Ressources/      Classes Resource de données (CardData, EnemyData, ActionData et ses sous-classes)
 Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
@@ -134,6 +134,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 - Communication inter-systèmes via **`EventBus`** plutôt que par références directes.
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
+- Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
 ## Points d'attention connus
