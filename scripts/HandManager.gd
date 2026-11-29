@@ -12,6 +12,9 @@ var discard_pile: Array[CardData] = []
 
 func _ready() -> void:
 	EventBus.card_played.connect(_on_card_played)
+	# Recalcule l'espacement chaque fois qu'une carte quitte la main
+	# (carte jouée et détruite par queue_free(), ou _remove_card()).
+	child_exiting_tree.connect(_on_child_exiting_tree)
 
 # Prépare la pioche à partir d'un deck de départ, mélangée.
 func setup_deck(deck_id: String) -> void:
@@ -43,8 +46,14 @@ func _on_card_played(card_data: CardData) -> void:
 
 
 func _remove_card(card: Card):
+	# L'espacement est recalculé par _on_child_exiting_tree().
 	card.queue_free()
-	_set_Separation()
+
+
+# Au moment de ce signal, la carte est encore comptée parmi les enfants :
+# le recalcul est donc différé à la fin de l'image, une fois qu'elle est partie.
+func _on_child_exiting_tree(_node: Node) -> void:
+	_set_Separation.call_deferred()
 
 
 func _set_Separation():
