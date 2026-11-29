@@ -117,7 +117,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 
 **Contrat « combattant » (duck typing)** : `execute()` appelle `take_damage`, `defend`, `apply_buff`, `apply_debuff` sur le caster/la cible et lit `caster.attack_modifier`. `Character` et `Enemy` doivent tous deux exposer ces 4 méthodes et la variable `attack_modifier: int`.
 
-**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour par `_update_shield_ui()`).
+**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._on_end_round_pressed()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Le bouclier des ennemis n'est jamais remis à zéro (voir points d'attention). Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour par `_update_shield_ui()`).
 
 **Buffs / debuffs** : chaque combattant a un `attack_modifier` propre à son instance (jamais stocké dans la ressource `EnemyData`, partagée entre ennemis du même type). `apply_buff` l'augmente, `apply_debuff` le diminue ; il reste actif tout le combat. Une action `ATTACK` inflige `max(0, base_value + caster.attack_modifier)`.
 
@@ -126,7 +126,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 2. Clic sur un personnage disponible → `character_pressed` → il est ajouté à `selected_characters` (ou retiré s'il y était déjà) et un pin s'affiche au-dessus de lui. `character_pressed(null)` vide la sélection.
 3. Clic sur un ennemi → `enemy_pressed` → si une carte est sélectionnée et que **exactement `cost_value`** personnages disponibles sont sélectionnés : la sélection est vidée, tous les personnages mobilisés deviennent indisponibles, l'énergie est mise à jour, puis `card.execute_card(premier_sélectionné, enemy)` (le premier sélectionné est le lanceur), test de fin de combat. Sinon, rien ne se passe.
    - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
-4. Bouton fin de tour → `end_turn_pressed` → sélection vidée → `enemy_turn()` (chaque ennemi attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), main re-complétée à 5 depuis la pioche, personnages réactivés, énergie mise à jour, test de fin de combat.
+4. Bouton fin de tour → `end_turn_pressed` → sélection vidée → `enemy_turn()` (chaque ennemi attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), main re-complétée à 5 depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, test de fin de combat.
 
 ### Ajouter du contenu
 - **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses `CardActionData` en sous-ressources), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
@@ -159,4 +159,4 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | Les boucliers (`current_shield`, personnages et ennemis) ne sont jamais réinitialisés entre les tours (dans Slay the Spire, le bouclier disparaît au début du tour de son propriétaire) : règle à décider. |
+| 2 | Le bouclier des ennemis (`Enemy.current_shield`) n'est jamais remis à zéro et s'accumule de tour en tour. Règle à décider (par symétrie avec les personnages : disparition au début du tour ennemi). |

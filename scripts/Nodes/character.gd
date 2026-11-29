@@ -51,6 +51,11 @@ func defend(base_value: int) -> void:
 	current_shield = current_shield + base_value
 	_update_shield_ui()
 
+# Appelé au début de chaque tour du joueur : le bouclier disparaît.
+func reset_shield() -> void:
+	current_shield = 0
+	_update_shield_ui()
+
 # Indication du bouclier, sous le personnage.
 func _update_shield_ui() -> void:
 	shield_label.set_text("Bouclier : %d" % current_shield)

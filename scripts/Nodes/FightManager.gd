@@ -197,10 +197,13 @@ func _on_end_round_pressed() -> void:
 	for i in range(cards_to_draw):
 		if not CombatUI.HandManager.draw_card():
 			break
+	# Début du tour du joueur : personnages de nouveau disponibles et
+	# boucliers remis à zéro (le bouclier ne protège que pendant le tour
+	# ennemi qui suit le moment où il a été posé).
 	for _character in character_container.get_children():
 		_character.available = true
 		_character.character_image.material.set_shader_parameter("active", false)
-		#reset character_available
+		_character.reset_shield()
 	_update_energy()
 	_test_end_fight()
 
