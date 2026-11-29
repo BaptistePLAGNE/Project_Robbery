@@ -24,10 +24,8 @@ extends Node2D
 @onready var enemy_container: Node2D = $Enemy_Container
 @onready var character_container: Node2D = $Character_Container
 
-var rng = RandomNumberGenerator.new()
-
-# PV de départ de chaque personnage (en attendant des données par personnage).
-@export var character_hp: int = 50
+# Équipe jouée dans ce combat (provisoire : viendra du World_Manager).
+@export var team_id: String = "starter"
 
 signal fight_end(int)
 
@@ -113,14 +111,15 @@ func _ready() -> void:
 	for i in range(5):
 		CombatUI.HandManager.draw_card()
 		
-	for i in range(rng.randi_range(1,3)):
+	var team: Array[CharacterData] = CharacterDatabase.get_team(team_id)
+	for i in range(mini(team.size(), character_spawn_point_array.size())):
 		var new_character: Character = character_scene.instantiate()
 		character_container.add_child(new_character)
 		
 		var id: int
 		id = character_container.get_child_count() - 1
 		
-		new_character.set_values(character_hp, id)
+		new_character.init_character(team[i], id)
 		new_character.visible = true
 		
 		new_character.global_position = character_spawn_point_array[id].global_position

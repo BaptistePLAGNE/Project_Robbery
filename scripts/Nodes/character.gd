@@ -12,6 +12,8 @@ class_name Character extends Node2D
 
 @onready var available: bool = true
 
+var data: CharacterData
+
 # Bonus/malus d'attaque propre à ce personnage, actif tout le combat.
 var attack_modifier: int = 0
 # Bouclier : absorbe les dégâts avant les PV (même règle que Enemy).
@@ -21,6 +23,14 @@ var current_shield: int = 0
 func _ready() -> void:
 	set_values(Character_HP, 0)
 	visible = false
+
+# Initialise le personnage à partir de ses données.
+func init_character(character_data: CharacterData, _Id: int) -> void:
+	data = character_data
+	set_values(data.max_hp, _Id)
+	# Le sprite de la scène sert de placeholder tant que le personnage n'a pas de texture.
+	if data.texture != null:
+		character_image.texture = data.texture
 
 func set_values(_HP: int, _Id: int):
 	Character_HP = _HP
