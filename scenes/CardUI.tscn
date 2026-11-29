@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dkch4hyw4f5kl"]
 
 [ext_resource type="Texture2D" uid="uid://ctvdgywpcb3pn" path="res://sprite/s-l400.jpg" id="1_4dx8l"]
-[ext_resource type="Script" uid="uid://w4cqu8hlsjah" path="res://scripts/CardUI.gd" id="1_qf083"]
+[ext_resource type="Script" uid="uid://w4cqu8hlsjah" path="res://scripts/Nodes/CardUI.gd" id="1_qf083"]
 [ext_resource type="Texture2D" uid="uid://0ab8uk3oth8o" path="res://sprite/mana.png" id="2_qf083"]
 [ext_resource type="Texture2D" uid="uid://rpjnj7re86c4" path="res://sprite/Web-700.png" id="3_40ytf"]
 

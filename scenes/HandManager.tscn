@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bawby2csrfblw"]
 
-[ext_resource type="Script" uid="uid://bxt6kgvjd3sp5" path="res://scripts/HandManager.gd" id="1_vchyo"]
+[ext_resource type="Script" uid="uid://bxt6kgvjd3sp5" path="res://scripts/Nodes/HandManager.gd" id="1_vchyo"]
 
 [node name="Hand" type="HBoxContainer" unique_id=1115644826]
 anchors_preset = -1

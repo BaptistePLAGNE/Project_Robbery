@@ -24,10 +24,8 @@ extends Node2D
 @onready var enemy_container: Node2D = $Enemy_Container
 @onready var character_container: Node2D = $Character_Container
 
-var rng = RandomNumberGenerator.new()
-
-# PV de départ de chaque personnage (en attendant des données par personnage).
-@export var character_hp: int = 50
+# Équipe jouée dans ce combat (provisoire : viendra du World_Manager).
+@export var team_id: String = "starter"
 
 signal fight_end(int)
 
@@ -44,6 +42,7 @@ func _on_card_selected(card: Card):
 	else:
 		card_selected = null
 	EventBus.card_selected.emit(card_selected)
+	_update_selection_hint()
 	
 	
 # null = vider la sélection ; sinon, ajoute ou retire le personnage de la
@@ -62,12 +61,34 @@ func _on_character_selected(character: Character):
 		pin.position = Vector2(character.position.x, character.position.y-100)
 		pin.visible = true
 		_selection_pins[character] = pin
+	_update_selection_hint()
 
 func _clear_character_selection() -> void:
 	for pin in _selection_pins.values():
 		pin.queue_free()
 	_selection_pins.clear()
 	selected_characters.clear()
+	_update_selection_hint()
+
+# Tant qu'une carte est sélectionnée et que le nombre de personnages ne
+# correspond pas à son coût, un message rouge (non bloquant) l'indique.
+func _update_selection_hint() -> void:
+	if card_selected == null:
+		CombatUI.set_selection_hint("")
+		return
+
+	var cost: int = card_selected.data.cost_value
+	var selected: int = selected_characters.size()
+	var available: int = _get_alive_characters().filter(func(c: Character): return c.available).size()
+
+	if available < cost:
+		CombatUI.set_selection_hint("Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))" % [card_selected.data.name, cost, available])
+	elif selected < cost:
+		CombatUI.set_selection_hint("Sélectionnez encore %d personnage(s) pour jouer « %s »" % [cost - selected, card_selected.data.name])
+	elif selected > cost:
+		CombatUI.set_selection_hint("Trop de personnages : retirez-en %d pour jouer « %s »" % [selected - cost, card_selected.data.name])
+	else:
+		CombatUI.set_selection_hint("")
 
 # Énergie = personnages vivants encore disponibles ce tour.
 func _update_energy() -> void:
@@ -90,14 +111,15 @@ func _ready() -> void:
 	for i in range(5):
 		CombatUI.HandManager.draw_card()
 		
-	for i in range(rng.randi_range(1,3)):
+	var team: Array[CharacterData] = CharacterDatabase.get_team(team_id)
+	for i in range(mini(team.size(), character_spawn_point_array.size())):
 		var new_character: Character = character_scene.instantiate()
 		character_container.add_child(new_character)
 		
 		var id: int
 		id = character_container.get_child_count() - 1
 		
-		new_character.set_values(character_hp, id)
+		new_character.init_character(team[i], id)
 		new_character.visible = true
 		
 		new_character.global_position = character_spawn_point_array[id].global_position
@@ -175,10 +197,13 @@ func _on_end_round_pressed() -> void:
 	for i in range(cards_to_draw):
 		if not CombatUI.HandManager.draw_card():
 			break
+	# Début du tour du joueur : personnages de nouveau disponibles et
+	# boucliers remis à zéro (le bouclier ne protège que pendant le tour
+	# ennemi qui suit le moment où il a été posé).
 	for _character in character_container.get_children():
 		_character.available = true
 		_character.character_image.material.set_shader_parameter("active", false)
-		#reset character_available
+		_character.reset_shield()
 	_update_energy()
 	_test_end_fight()
 

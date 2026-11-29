@@ -16,11 +16,12 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 - Les sprites actuels (pack craftpix « desert enemy ») sont des **placeholders** hors thème, à remplacer quand la démo technique sera plus aboutie : ne pas s'appuyer dessus pour des choix de design.
 
 ### État actuel
-**Démo technique d'un seul combat.** Le joueur pioche dans un deck de départ (pioche mélangée, défausse remélangée quand la pioche est vide) et contrôle 1 à 3 personnages face à des ennemis. À chaque tour, il sélectionne une carte, autant de personnages disponibles que son coût, puis un ennemi cible. **L'énergie est le nombre de personnages disponibles** : chaque personnage ne peut être mobilisé qu'une fois par tour (il passe en niveaux de gris une fois utilisé). Quand le joueur termine son tour, chaque ennemi joue son action, puis la main est complétée jusqu'à 5 cartes. En fin de combat (`VICTORY` / `LOSS`), le jeu se ferme (`get_tree().quit()`). Pas encore de plateau, ni de deck qui évolue entre les combats.
+**Démo technique d'un seul combat.** Le joueur pioche dans un deck de départ (pioche mélangée, défausse remélangée quand la pioche est vide) et contrôle une équipe de 3 braqueurs (Le Cerveau, Le Gros Bras, Le Chauffeur, définis en `CharacterData`) face à des ennemis. À chaque tour, il sélectionne une carte, autant de personnages disponibles que son coût, puis un ennemi cible. **L'énergie est le nombre de personnages disponibles** : chaque personnage ne peut être mobilisé qu'une fois par tour (il passe en niveaux de gris une fois utilisé). Quand le joueur termine son tour, chaque ennemi joue son action, puis la main est complétée jusqu'à 5 cartes. En fin de combat (`VICTORY` / `LOSS`), le jeu se ferme (`get_tree().quit()`). Pas encore de plateau, ni de deck qui évolue entre les combats.
 
 ### Architecture prévue (pas encore implémentée)
 - **`World_Manager`** : à l'image de `FightManager`, il gérera un **monde**, c'est-à-dire une suite de combats et d'autres événements. `FightManager` deviendra une scène instanciée par `World_Manager` pour chaque combat.
 - **Deck du joueur** : il appartiendra au niveau du monde (`World_Manager`) et non au combat. Il sera **dynamique** : le joueur pourra ajouter, supprimer et modifier ses cartes au fil du monde. Deux représentations possibles, à trancher : un nœud avec une sous-node par carte, ou une variable liste (`Array[CardData]`).
+- **Équipe** : de la même façon, l'équipe de braqueurs viendra du `World_Manager` ; aujourd'hui `FightManager.team_id` (`"starter"`) la lit dans `CharacterDatabase`.
 - **À adapter** : aujourd'hui `FightManager._ready()` crée le deck en dur avec `HandManager.setup_deck("starter")` (deck de départ de `CardDatabase`). Il faudra le remplacer par le deck fourni par son parent (`World_Manager`). Comme les cartes pourront être modifiées, le combat devra travailler sur des copies, ou le deck devra stocker des `CardData` propres au joueur, pour ne pas altérer les ressources `.tres` partagées.
 
 ## Stack
@@ -36,11 +37,12 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 ```
 project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader Character.gdshader)
-scripts/                 Scripts attachés aux scènes
-scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase
-scripts/Ressources/      Classes Resource de données (CardData, EnemyData, ActionData et ses sous-classes)
+scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, CombatUI, HandManager, CardUI, CardPile, Enemy, character)
+scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase, CharacterDatabase
+scripts/Ressources/      Classes Resource de données (CardData, EnemyData, CharacterData, ActionData et ses sous-classes)
 Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
 Ressources/Enemies/      Instances .tres d'ennemis (ex. Gobelin.tres)
+Ressources/Characters/   Instances .tres de personnages jouables (Brain, Muscle, Driver)
 sprite/                  Assets graphiques (pack craftpix « desert enemy » + UI)
 ```
 
@@ -54,9 +56,10 @@ FightManager (Node2D, FightManager.gd)      ← scène principale, orchestre le 
 │   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
 │   ├── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
 │   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
-│   └── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
+│   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
+│   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
 ├── Enemy_Container      ← instances de Enemy.tscn
-├── Character_Container  ← instances de Character.tscn
+├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe)
 ├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
 ├── Character_Selected_Pin   ← modèle caché, dupliqué pour chaque personnage sélectionné
 └── End_Fight_Label
@@ -102,15 +105,19 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - **`EventBus`** : bus de signaux global découplant UI et logique. Signaux : `card_pressed`, `card_selected`, `card_played`, `piles_changed`, `hand_update`, `character_pressed`, `enemy_pressed`, `end_turn_pressed`.
 - **`CardDatabase`** : dictionnaire `id → CardData` (`cards`, via `get_card(id)`) + decks de départ (`starter_decks` : liste d'ids, une entrée par exemplaire), via `get_deck(id)`. Seul le deck `"starter"` existe (10 Pistolets).
 - **`EnemyDatabase`** : dictionnaire `id → EnemyData` (`enemies`) + groupes de rencontres (`encounter_groups`), via `get_encounter(id)`. Un id de rencontre ou d'ennemi inconnu déclenche un `push_error` (visible dans le débogueur) au lieu d'être ignoré. Seul `goblin` existe : il remplit toutes les rencontres en attendant d'autres ennemis.
+- **`CharacterDatabase`** : dictionnaire `id → CharacterData` (`characters`, via `get_character(id)`) + équipes (`teams`, 3 personnages maximum car 3 points d'apparition), via `get_team(id)`. Équipe `"starter"` : `brain`, `muscle`, `driver`. `push_error` sur id inconnu. Déclaré dans `project.godot` par chemin (`res://…`) : l'éditeur pourra le remplacer par un uid.
 
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
 - `EnemyData` : `id`, `name`, `max_hp`, `texture`, `possible_actions: Array[EnemyActionData]` ; `get_next_action()` fait tourner les actions en boucle selon le numéro de tour.
+- `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data, id)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
 - `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, et `execute(caster, target)`. `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
 
 **Contrat « combattant » (duck typing)** : `execute()` appelle `take_damage`, `defend`, `apply_buff`, `apply_debuff` sur le caster/la cible et lit `caster.attack_modifier`. `Character` et `Enemy` doivent tous deux exposer ces 4 méthodes et la variable `attack_modifier: int`.
+
+**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._on_end_round_pressed()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour par `_update_shield_ui()`).
 
 **Buffs / debuffs** : chaque combattant a un `attack_modifier` propre à son instance (jamais stocké dans la ressource `EnemyData`, partagée entre ennemis du même type). `apply_buff` l'augmente, `apply_debuff` le diminue ; il reste actif tout le combat. Une action `ATTACK` inflige `max(0, base_value + caster.attack_modifier)`.
 
@@ -118,11 +125,13 @@ Le contenu du jeu est défini en **données**, pas en code :
 1. Clic sur une carte → `EventBus.card_pressed` → `FightManager` mémorise/désélectionne la carte et émet `card_selected` (les CardUI s'animent).
 2. Clic sur un personnage disponible → `character_pressed` → il est ajouté à `selected_characters` (ou retiré s'il y était déjà) et un pin s'affiche au-dessus de lui. `character_pressed(null)` vide la sélection.
 3. Clic sur un ennemi → `enemy_pressed` → si une carte est sélectionnée et que **exactement `cost_value`** personnages disponibles sont sélectionnés : la sélection est vidée, tous les personnages mobilisés deviennent indisponibles, l'énergie est mise à jour, puis `card.execute_card(premier_sélectionné, enemy)` (le premier sélectionné est le lanceur), test de fin de combat. Sinon, rien ne se passe.
-4. Bouton fin de tour → `end_turn_pressed` → sélection vidée → `enemy_turn()` (chaque ennemi attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), main re-complétée à 5 depuis la pioche, personnages réactivés, énergie mise à jour, test de fin de combat.
+   - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
+4. Bouton fin de tour → `end_turn_pressed` → sélection vidée → `enemy_turn()` (chaque ennemi perd son bouclier puis joue son action, par exemple attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), main re-complétée à 5 depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, test de fin de combat.
 
 ### Ajouter du contenu
 - **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses `CardActionData` en sous-ressources), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
 - **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `Ressources/Enemies/`, l'ajouter à `EnemyDatabase.enemies`, puis le référencer dans `encounter_groups`.
+- **Nouveau personnage** : créer un `.tres` `CharacterData` dans `Ressources/Characters/`, l'ajouter à `CharacterDatabase.characters`, puis à une équipe de `teams`.
 - **Nouveau type d'action** : étendre l'enum `ActionType` et le `match` dans `ActionData.gd`, puis implémenter la méthode correspondante dans `Character` et `Enemy`.
 
 ## Conventions
@@ -134,6 +143,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 - Communication inter-systèmes via **`EventBus`** plutôt que par références directes.
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
+- Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
 ## Points d'attention connus
@@ -149,6 +159,4 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | Aucun retour visuel quand on clique un ennemi sans avoir sélectionné le bon nombre de personnages : le clic est simplement ignoré. |
-| 2 | Les boucliers (`current_shield`, personnages et ennemis) ne sont jamais réinitialisés entre les tours et ne sont pas affichés. |
-| 2 | Les personnages n'ont pas encore de données propres (`CharacterData`) : tous ont les mêmes PV (`FightManager.character_hp`, 50 par défaut) et un sprite ennemi temporaire. |
+| – | Aucun point d'attention connu pour l'instant. |

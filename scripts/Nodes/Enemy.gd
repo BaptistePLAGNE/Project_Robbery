@@ -2,6 +2,7 @@ class_name Enemy extends Node2D
 
 @onready var enemy_image: Sprite2D = $EnemyImage
 @onready var hp_label: Label = $HP/HPLabel
+@onready var shield_label: Label = $ShieldLabel
 
 var current_hp: int
 var current_shield : int
@@ -39,6 +40,7 @@ func init_enemy(enemy_data: EnemyData) -> void:
 	current_shield = 0
 	#enemy_image.texture = data.texture
 	hp_label.set_text("Health = "+str(current_hp))
+	_update_shield_ui()
 	plan_next_turn()
 
 func plan_next_turn() -> void:
@@ -71,6 +73,9 @@ func _update_intent_ui() -> void:
 			intent_label.set_text("?")
 
 func execute_turn(player_node: Node2D):
+	# Début du tour de l'ennemi : son bouclier disparaît avant qu'il n'agisse
+	# (même règle que les personnages au début du tour du joueur).
+	reset_shield()
 	if current_action:
 		current_action.execute(self, player_node)
 	
@@ -85,9 +90,19 @@ func take_damage(base_value: int) -> void:
 	if current_hp <= 0:
 		queue_free()
 	hp_label.set_text("Health = "+str(current_hp))
-	
+	_update_shield_ui()
+
 func defend(base_value: int) -> void:
 	current_shield = current_shield + base_value
+	_update_shield_ui()
+
+func reset_shield() -> void:
+	current_shield = 0
+	_update_shield_ui()
+
+# Indication du bouclier, sous l'ennemi.
+func _update_shield_ui() -> void:
+	shield_label.set_text("Bouclier : %d" % current_shield)
 	
 func apply_buff(base_value: int) -> void:
 	attack_modifier += base_value

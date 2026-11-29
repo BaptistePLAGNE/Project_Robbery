@@ -8,8 +8,11 @@ class_name Character extends Node2D
 @onready var character_image: Sprite2D = $CharacterImage
 
 @onready var hp_label: Label = $HP/HPLabel
+@onready var shield_label: Label = $ShieldLabel
 
 @onready var available: bool = true
+
+var data: CharacterData
 
 # Bonus/malus d'attaque propre à ce personnage, actif tout le combat.
 var attack_modifier: int = 0
@@ -20,6 +23,14 @@ var current_shield: int = 0
 func _ready() -> void:
 	set_values(Character_HP, 0)
 	visible = false
+
+# Initialise le personnage à partir de ses données.
+func init_character(character_data: CharacterData, _Id: int) -> void:
+	data = character_data
+	set_values(data.max_hp, _Id)
+	# Le sprite de la scène sert de placeholder tant que le personnage n'a pas de texture.
+	if data.texture != null:
+		character_image.texture = data.texture
 
 func set_values(_HP: int, _Id: int):
 	Character_HP = _HP
@@ -34,9 +45,20 @@ func take_damage(base_value: int) -> void:
 	if Character_HP <= 0:
 		queue_free()
 	hp_label.set_text(str(Character_HP))
-	
+	_update_shield_ui()
+
 func defend(base_value: int) -> void:
 	current_shield = current_shield + base_value
+	_update_shield_ui()
+
+# Appelé au début de chaque tour du joueur : le bouclier disparaît.
+func reset_shield() -> void:
+	current_shield = 0
+	_update_shield_ui()
+
+# Indication du bouclier, sous le personnage.
+func _update_shield_ui() -> void:
+	shield_label.set_text("Bouclier : %d" % current_shield)
 	
 func apply_buff(base_value: int) -> void:
 	attack_modifier += base_value
