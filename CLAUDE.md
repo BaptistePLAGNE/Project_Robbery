@@ -18,6 +18,11 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 ### État actuel
 **Démo technique d'un seul combat.** Le joueur pioche dans un deck de départ (pioche mélangée, défausse remélangée quand la pioche est vide) et contrôle 1 à 3 personnages face à des ennemis. À chaque tour, il sélectionne une carte, autant de personnages disponibles que son coût, puis un ennemi cible. **L'énergie est le nombre de personnages disponibles** : chaque personnage ne peut être mobilisé qu'une fois par tour (il passe en niveaux de gris une fois utilisé). Quand le joueur termine son tour, chaque ennemi joue son action, puis la main est complétée jusqu'à 5 cartes. En fin de combat (`VICTORY` / `LOSS`), le jeu se ferme (`get_tree().quit()`). Pas encore de plateau, ni de deck qui évolue entre les combats.
 
+### Architecture prévue (pas encore implémentée)
+- **`World_Manager`** : à l'image de `FightManager`, il gérera un **monde**, c'est-à-dire une suite de combats et d'autres événements. `FightManager` deviendra une scène instanciée par `World_Manager` pour chaque combat.
+- **Deck du joueur** : il appartiendra au niveau du monde (`World_Manager`) et non au combat. Il sera **dynamique** : le joueur pourra ajouter, supprimer et modifier ses cartes au fil du monde. Deux représentations possibles, à trancher : un nœud avec une sous-node par carte, ou une variable liste (`Array[CardData]`).
+- **À adapter** : aujourd'hui `FightManager._ready()` crée le deck en dur avec `HandManager.setup_deck("starter")` (deck de départ de `CardDatabase`). Il faudra le remplacer par le deck fourni par son parent (`World_Manager`). Comme les cartes pourront être modifiées, le combat devra travailler sur des copies, ou le deck devra stocker des `CardData` propres au joueur, pour ne pas altérer les ressources `.tres` partagées.
+
 ## Stack
 
 - **Godot 4.6**, renderer Forward Plus, physique Jolt, driver D3D12 sous Windows.
@@ -75,7 +80,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ```
 
 **`HandManager.gd`**
-- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange et vide la défausse. Appelé par `FightManager._ready()` avec `"starter"`.
+- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange et vide la défausse. Appelé par `FightManager._ready()` avec `"starter"` (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
 - `draw_card() -> bool` : prend la carte du dessus de la pioche, instancie `CardUI.tscn`, l'ajoute à la main et recalcule l'espacement. Pioche vide → la défausse est remélangée dans la pioche. Renvoie `false` si pioche et défausse sont vides.
 - `_on_card_played(card_data)` (sur `EventBus.card_played`) : ajoute la carte jouée à la défausse.
 - **La main n'a pas de liste propre** : ce sont les nœuds `Card` enfants du `HandManager`. Une carte jouée se détruit elle-même (`queue_free()` dans `Card.execute_card()`) et sort donc de la main automatiquement ; seule sa `CardData` part dans la défausse.
