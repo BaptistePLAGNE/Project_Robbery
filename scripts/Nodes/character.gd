@@ -8,6 +8,7 @@ class_name Character extends Node2D
 @onready var character_image: Sprite2D = $CharacterImage
 
 @onready var hp_label: Label = $HP/HPLabel
+@onready var shield_label: Label = $ShieldLabel
 
 @onready var available: bool = true
 
@@ -34,9 +35,15 @@ func take_damage(base_value: int) -> void:
 	if Character_HP <= 0:
 		queue_free()
 	hp_label.set_text(str(Character_HP))
-	
+	_update_shield_ui()
+
 func defend(base_value: int) -> void:
 	current_shield = current_shield + base_value
+	_update_shield_ui()
+
+# Indication du bouclier, sous le personnage.
+func _update_shield_ui() -> void:
+	shield_label.set_text("Bouclier : %d" % current_shield)
 	
 func apply_buff(base_value: int) -> void:
 	attack_modifier += base_value
