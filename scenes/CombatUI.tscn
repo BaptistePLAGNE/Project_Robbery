@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://8ggetju4r4wc" path="res://scripts/CombatUI.gd" id="1_lb4i6"]
 [ext_resource type="PackedScene" uid="uid://bawby2csrfblw" path="res://scenes/HandManager.tscn" id="2_fmhf8"]
+[ext_resource type="Script" path="res://scripts/CardPile.gd" id="3_cpile"]
 
 [node name="CombatUI" type="Control" unique_id=585082101]
 custom_minimum_size = Vector2(150, 0)
@@ -41,5 +42,33 @@ metadata/_edit_use_anchors_ = true
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 23.0
+
+[node name="DrawPile" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = -190.0
+offset_right = 130.0
+offset_bottom = -63.0
+mouse_filter = 2
+script = ExtResource("3_cpile")
+pile_name = "Pioche"
+
+[node name="DiscardPile" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -130.0
+offset_top = -240.0
+offset_right = -40.0
+offset_bottom = -113.0
+mouse_filter = 2
+script = ExtResource("3_cpile")
+pile_name = "Défausse"
 
 [connection signal="pressed" from="EndTurnButton" to="." method="_on_end_turn_button_pressed"]
