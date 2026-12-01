@@ -24,8 +24,10 @@ CharacterDatabase="*res://scripts/Autoload/CharacterDatabase.gd"
 
 [display]
 
+window/size/viewport_width=1152
+window/size/viewport_height=648
 window/stretch/mode="viewport"
-window/stretch/aspect="ignore"
+window/stretch/aspect="keep"
 
 [physics]
 
@@ -33,4 +35,5 @@ window/stretch/aspect="ignore"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"

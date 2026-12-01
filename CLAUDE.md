@@ -28,6 +28,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 
 - **Godot 4.6**, renderer Forward Plus, physique Jolt, driver D3D12 sous Windows.
 - **GDScript** uniquement (pas de C#/.NET).
+- **Affichage** (`project.godot`) : résolution de base **1152×648** (`window/size/viewport_*`), `stretch/mode = viewport`, `stretch/aspect = keep` (bandes noires si l'écran n'est pas en 16:9), filtre de texture par défaut **Nearest** (pixel art net). Les positions des scènes sont pensées pour 1152×648.
 - Pas de tests automatisés, pas de CI, pas d'addons.
 - Lancement : ouvrir `project.godot` dans l'éditeur Godot 4.6 et lancer (F5). Scène principale : `scenes/FightManager.tscn`.
   En ligne de commande (si Godot est installé) : `godot --path . ` ou vérification de parsing : `godot --headless --path . --quit`.
@@ -112,7 +113,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
-- `EnemyData` : `id`, `name`, `max_hp`, `texture`, `possible_actions: Array[EnemyActionData]` ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
+- `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`Enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[EnemyActionData]` ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
 - `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data, id)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
 - `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, `execute(caster, target)` et `affects_target()` (true pour `ATTACK` / `DEBUFF`). `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
@@ -205,7 +206,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Réglages d'affichage** : pas de filtre de texture « Nearest » (pixel art flou), `window/stretch/aspect = "ignore"` (image déformée sur un autre format d'écran), pas de résolution de base définie (1152×648 par défaut). `EnemyData.texture` ignorée (ligne commentée dans `Enemy.init_enemy()`). |
 | 2 | **Architecture : `Character` et `Enemy` dupliquent leur logique** (dégâts, bouclier, buffs, affichage) et ne partagent qu'un contrat implicite (duck typing). → classe de base `Combatant`, signaux `hp_changed` / `shield_changed` / `died` écoutés par l'affichage ; mort gérée par signal au lieu de `queue_free()` + `is_queued_for_deletion()`. |
 | 2 | **Architecture : `FightManager` fait tout** (apparition, sélection, tours, énergie, message d'aide, fin de combat). Fin de combat = `get_tree().quit()` ; le signal `fight_end(int)` est mal déclaré (paramètre nommé `int`) et inutilisé. |
 | 2 | **Architecture : effets non extensibles** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe ». Un nouvel effet demande de modifier l'enum, le `match` d'`ActionData` et les deux combattants. → une sous-classe par effet (Strategy). `get_display_value()` ne reflète que la première action. |

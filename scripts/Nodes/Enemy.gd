@@ -39,7 +39,9 @@ func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
 	current_hp = data.max_hp
 	current_shield = 0
-	#enemy_image.texture = data.texture
+	# Le sprite de la scène sert de placeholder tant que l'ennemi n'a pas de texture.
+	if data.texture != null:
+		enemy_image.texture = data.texture
 	hp_label.set_text("Health = "+str(current_hp))
 	_update_shield_ui()
 	plan_next_turn()
