@@ -110,7 +110,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
-- `EnemyData` : `id`, `name`, `max_hp`, `texture`, `possible_actions: Array[EnemyActionData]` ; `get_next_action()` fait tourner les actions en boucle selon le numéro de tour.
+- `EnemyData` : `id`, `name`, `max_hp`, `texture`, `possible_actions: Array[EnemyActionData]` ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
 - `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data, id)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
 - `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, et `execute(caster, target)`. `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
@@ -199,7 +199,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 3 | **Un ennemi saute sa première action** : `Enemy.plan_next_turn()` incrémente `turn_count` avant la première action, donc `get_next_action()` commence à l'index 1 (un ennemi à 2 actions commence par la deuxième). Paramètre `last_action` inutilisé. |
 | 3 | **Animations des cartes** : `pivot_offset = position` dans `CardUI._on_hand_update()` (position du parent utilisée comme coordonnée locale → l'agrandissement part d'un mauvais point, et écrase le pivot centré d'`init_card()`) ; chaque survol crée un tween sans tuer le précédent (tweens concurrents) ; la carte sélectionnée est envoyée à x = 350 en dur au lieu d'être centrée à l'écran. |
 | 2 | **Toute carte exige de cliquer un ennemi**, même une carte défensive ou de soin : pas de notion de cible (`target_type` : soi, ennemi, tous les ennemis, allié). Bloquant dès l'ajout de ce type de carte. |
 | 2 | **Réglages d'affichage** : pas de filtre de texture « Nearest » (pixel art flou), `window/stretch/aspect = "ignore"` (image déformée sur un autre format d'écran), pas de résolution de base définie (1152×648 par défaut). `EnemyData.texture` ignorée (ligne commentée dans `Enemy.init_enemy()`). |

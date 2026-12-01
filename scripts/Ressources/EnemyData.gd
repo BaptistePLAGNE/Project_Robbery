@@ -8,9 +8,10 @@ extends Resource
 @export var texture: Texture2D
 @export var possible_actions: Array[EnemyActionData] = [] # ex: ["attack_10", "defend_5"]
 
-func get_next_action(turn_number: int, last_action: EnemyActionData) -> EnemyActionData:
+# Actions jouées en boucle : tour 0 → première action, tour 1 → deuxième…
+func get_next_action(turn_number: int) -> EnemyActionData:
 	if possible_actions.is_empty():
 		return null
-	
-	var index = turn_number%possible_actions.size()
+
+	var index: int = turn_number % possible_actions.size()
 	return possible_actions[index]
