@@ -26,6 +26,10 @@ func set_selection_hint(text: String) -> void:
 	selection_hint.visible = text != ""
 
 
+# Le bouton « Fin de tour » n'est cliquable que pendant le tour du joueur.
+func set_end_turn_enabled(enabled: bool) -> void:
+	end_turn_button.disabled = not enabled
+
 func _on_end_turn_button_pressed() -> void:
 	EventBus.end_turn_pressed.emit()
 	EventBus.card_selected.emit(null)
