@@ -175,7 +175,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
-2. **Corrections P0** sur la branche `fix/audit-p0` : verrou de tour via une **machine à états du combat** (fait) (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
+2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
 3. **Architecture** : classe de base `Combatant`, effets extensibles + `target_type`, découpage de `FightManager` (fin de combat → `fight_end(result)` au lieu de `quit()`), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
 4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
