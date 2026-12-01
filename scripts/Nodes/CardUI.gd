@@ -118,8 +118,15 @@ func _on_gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				EventBus.card_pressed.emit(self)
 
-func execute_card(caster: Node2D, target: Node2D):
+# targets : les cibles choisies selon data.target_type (au moins une).
+# Les actions sur la cible sont appliquées à chaque cible ; celles sur le
+# lanceur (bouclier, buff) une seule fois.
+func execute_card(caster: Node2D, targets: Array[Node2D]) -> void:
 	for action in data.base_actions:
-		action.execute(caster, target)
+		if action.affects_target():
+			for target in targets:
+				action.execute(caster, target)
+		else:
+			action.execute(caster, targets[0])
 	EventBus.card_played.emit(data)
 	queue_free()

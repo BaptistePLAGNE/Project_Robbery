@@ -101,7 +101,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - Survol (`mouse_entered/exited`) → tween d'échelle (`hover_scale`) et de hauteur (`hover_up`), `z_index` à 10.
 - Clic gauche (`gui_input`) → `EventBus.card_pressed`.
 - `card_selected` → la carte sélectionnée sort de la main (`top_level = true`, le `HBoxContainer` ne la place plus et les autres cartes se resserrent), passe au premier plan (`z_index` 100) et rejoint le **centre de l'écran** (calculé depuis `get_viewport_rect()`), agrandie à `selected_scale`. Désélectionnée, elle repasse dans la main (`top_level = false`), attend le `sort_children` de la main puis s'anime vers sa nouvelle position de repos. `position` est convertie entre le repère de la main et celui de l'écran (pas `global_position`, faussé par l'échelle autour du pivot).
-- `execute_card(caster, target)` → exécute chaque `CardActionData` de `data.base_actions`, émet `EventBus.card_played(data)` (→ défausse), puis `queue_free()`.
+- `execute_card(caster, targets: Array[Node2D])` → exécute chaque `CardActionData` de `data.base_actions` : les actions sur la cible (`affects_target()` : attaque, débuff) sur chaque cible, les autres (bouclier, buff) une seule fois ; émet `EventBus.card_played(data)` (→ défausse), puis `queue_free()`.
 
 ### Autoloads (singletons)
 - **`EventBus`** : bus de signaux global découplant UI et logique. Signaux : `card_pressed`, `card_selected`, `card_played`, `piles_changed`, `hand_update`, `character_pressed`, `enemy_pressed`, `end_turn_pressed`.
@@ -111,11 +111,11 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
-- `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
+- `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
 - `EnemyData` : `id`, `name`, `max_hp`, `texture`, `possible_actions: Array[EnemyActionData]` ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
 - `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data, id)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
-- `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, et `execute(caster, target)`. `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
+- `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, `execute(caster, target)` et `affects_target()` (true pour `ATTACK` / `DEBUFF`). `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
 
 **Contrat « combattant » (duck typing)** : `execute()` appelle `take_damage`, `defend`, `apply_buff`, `apply_debuff` sur le caster/la cible et lit `caster.attack_modifier`. `Character` et `Enemy` doivent tous deux exposer ces 4 méthodes et la variable `attack_modifier: int`.
 
@@ -129,12 +129,16 @@ Le contenu du jeu est défini en **données**, pas en code :
 ### Flux d'un tour
 1. Clic sur une carte → `EventBus.card_pressed` → `FightManager` mémorise/désélectionne la carte et émet `card_selected` (les CardUI s'animent).
 2. Clic sur un personnage disponible → `character_pressed` → il est ajouté à `selected_characters` (ou retiré s'il y était déjà) et un pin s'affiche au-dessus de lui. `character_pressed(null)` vide la sélection.
-3. Clic sur un ennemi → `enemy_pressed` → si une carte est sélectionnée et que **exactement `cost_value`** personnages disponibles sont sélectionnés : la sélection est vidée, tous les personnages mobilisés deviennent indisponibles, l'énergie est mise à jour, puis `card.execute_card(premier_sélectionné, enemy)` (le premier sélectionné est le lanceur), test de fin de combat. Sinon, rien ne se passe.
-   - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
+3. La carte se joue quand elle est **jouable** (`_is_card_playable()` : **exactement `cost_value`** personnages disponibles sélectionnés), par un clic qui dépend de son `target_type` :
+   - `ENEMY` : clic sur un ennemi (`enemy_pressed`) → cible = cet ennemi ;
+   - `ALL_ENEMIES` : clic sur n'importe quel ennemi → cibles = tous les ennemis vivants ;
+   - `SELF` : clic sur le lanceur (premier sélectionné) → cible = le lanceur. Ce clic joue la carte au lieu de désélectionner le personnage ; un clic sur un ennemi est ignoré.
+   `_play_selected_card(targets)` : la sélection est vidée, tous les personnages mobilisés deviennent indisponibles, l'énergie est mise à jour, puis `card.execute_card(premier_sélectionné, targets)` (le premier sélectionné est le lanceur), test de fin de combat. Sinon, rien ne se passe.
+   - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… » ; pour une carte `SELF` dont la sélection est complète, « Cliquez sur <lanceur> pour jouer… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
 4. Bouton fin de tour → `end_turn_pressed` → passage en `ENEMY_TURN` (bouton grisé, clics ignorés) → sélection vidée → `enemy_turn()` (chaque ennemi perd son bouclier puis joue son action, par exemple attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), test de fin de combat (en cas de défaite, on s'arrête là), main re-complétée à 5 depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, retour en `PLAYER_TURN`.
 
 ### Ajouter du contenu
-- **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses `CardActionData` en sous-ressources), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
+- **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses `CardActionData` en sous-ressources et son `target_type`), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
 - **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `Ressources/Enemies/`, l'ajouter à `EnemyDatabase.enemies`, puis le référencer dans `encounter_groups`.
 - **Nouveau personnage** : créer un `.tres` `CharacterData` dans `Ressources/Characters/`, l'ajouter à `CharacterDatabase.characters`, puis à une équipe de `teams`.
 - **Nouveau type d'action** : étendre l'enum `ActionType` et le `match` dans `ActionData.gd`, puis implémenter la méthode correspondante dans `Character` et `Enemy`.
@@ -201,11 +205,10 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Toute carte exige de cliquer un ennemi**, même une carte défensive ou de soin : pas de notion de cible (`target_type` : soi, ennemi, tous les ennemis, allié). Bloquant dès l'ajout de ce type de carte. |
 | 2 | **Réglages d'affichage** : pas de filtre de texture « Nearest » (pixel art flou), `window/stretch/aspect = "ignore"` (image déformée sur un autre format d'écran), pas de résolution de base définie (1152×648 par défaut). `EnemyData.texture` ignorée (ligne commentée dans `Enemy.init_enemy()`). |
 | 2 | **Architecture : `Character` et `Enemy` dupliquent leur logique** (dégâts, bouclier, buffs, affichage) et ne partagent qu'un contrat implicite (duck typing). → classe de base `Combatant`, signaux `hp_changed` / `shield_changed` / `died` écoutés par l'affichage ; mort gérée par signal au lieu de `queue_free()` + `is_queued_for_deletion()`. |
 | 2 | **Architecture : `FightManager` fait tout** (apparition, sélection, tours, énergie, message d'aide, fin de combat). Fin de combat = `get_tree().quit()` ; le signal `fight_end(int)` est mal déclaré (paramètre nommé `int`) et inutilisé. |
-| 2 | **Architecture : effets non extensibles** : un nouvel effet demande de modifier l'enum, le `match` d'`ActionData` et les deux combattants. → une sous-classe par effet (Strategy). `get_display_value()` ne reflète que la première action. |
+| 2 | **Architecture : effets non extensibles** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe ». Un nouvel effet demande de modifier l'enum, le `match` d'`ActionData` et les deux combattants. → une sous-classe par effet (Strategy). `get_display_value()` ne reflète que la première action. |
 | 2 | **Architecture : usage de l'`EventBus`** : signaux utilisés comme commandes (`character_pressed(null)` pour vider la sélection, `card_selected` émis à la fois par `FightManager` et `CombatUI`), `hand_update` global alors qu'il ne concerne que la main. → réserver l'EventBus aux événements globaux ; « appeler vers le bas, signaler vers le haut ». |
 | 2 | **Architecture : hasard non maîtrisé** : `randi_range()` et `shuffle()` utilisent le générateur global. Un roguelike a besoin d'un générateur central avec graine (parties et bugs reproductibles). |
 | 2 | **Architecture : interface sous un `Node2D`** : `CombatUI` et `End_Fight_Label` sont des `Control` posés sous `FightManager` (largeur 1152 en dur) au lieu d'un `CanvasLayer`. |

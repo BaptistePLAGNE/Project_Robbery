@@ -11,6 +11,12 @@ enum ActionType {ATTACK, DEFEND, BUFF, DEBUFF, UNKNOW}
 @export var icon: Texture2D
 @export var base_value: int
 
+# true si l'action agit sur la cible (dégâts, débuff) ; false si elle agit
+# sur le lanceur (bouclier, buff). Une carte à plusieurs cibles n'applique
+# qu'une fois les actions sur le lanceur.
+func affects_target() -> bool:
+	return action_type == ActionType.ATTACK or action_type == ActionType.DEBUFF
+
 func execute(caster: Node2D, target: Node2D) -> void:
 	match action_type:
 		ActionType.ATTACK:

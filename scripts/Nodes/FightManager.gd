@@ -62,7 +62,13 @@ func _on_character_selected(character: Character):
 		return
 	if character == null:
 		_clear_character_selection()
-	elif selected_characters.has(character):
+		return
+	# Carte « soi-même » : une fois la sélection complète, cliquer sur le
+	# lanceur (premier sélectionné) joue la carte au lieu de le désélectionner.
+	if _is_card_playable() and card_selected.data.target_type == CardData.TargetType.SELF 			and character == selected_characters[0]:
+		_play_selected_card([character])
+		return
+	if selected_characters.has(character):
 		selected_characters.erase(character)
 		_selection_pins[character].queue_free()
 		_selection_pins.erase(character)
@@ -99,6 +105,8 @@ func _update_selection_hint() -> void:
 		CombatUI.set_selection_hint("Sélectionnez encore %d personnage(s) pour jouer « %s »" % [cost - selected, card_selected.data.name])
 	elif selected > cost:
 		CombatUI.set_selection_hint("Trop de personnages : retirez-en %d pour jouer « %s »" % [selected - cost, card_selected.data.name])
+	elif card_selected.data.target_type == CardData.TargetType.SELF:
+		CombatUI.set_selection_hint("Cliquez sur %s pour jouer « %s »" % [selected_characters[0].data.name, card_selected.data.name])
 	else:
 		CombatUI.set_selection_hint("")
 
@@ -174,16 +182,34 @@ func _get_alive_characters() -> Array[Character]:
 # sélectionnés. Le premier sélectionné est le lanceur (son attack_modifier
 # s'applique) ; tous les personnages mobilisés deviennent indisponibles.
 func _on_enemy_pressed(_Enemy: Enemy):
-	if state != CombatState.PLAYER_TURN:
+	if state != CombatState.PLAYER_TURN or not _is_card_playable():
 		return
+	var targets: Array[Node2D] = []
+	match card_selected.data.target_type:
+		CardData.TargetType.ENEMY:
+			targets.append(_Enemy)
+		CardData.TargetType.ALL_ENEMIES:
+			targets.assign(_get_alive_enemies())
+		_:
+			# Carte « soi-même » : elle se joue en cliquant sur le lanceur.
+			return
+	_play_selected_card(targets)
+
+# Une carte sélectionnée est jouable si exactement cost_value personnages
+# disponibles (et encore en vie) sont sélectionnés.
+func _is_card_playable() -> bool:
 	if card_selected == null:
-		return
+		return false
 	if selected_characters.size() != card_selected.data.cost_value:
-		return
+		return false
 	for _character in selected_characters:
 		if not is_instance_valid(_character) or not _character.available:
-			return
+			return false
+	return true
 
+# Joue la carte sélectionnée sur les cibles données (déjà choisies selon son
+# target_type). À n'appeler que si _is_card_playable().
+func _play_selected_card(targets: Array[Node2D]) -> void:
 	var caster: Character = selected_characters[0]
 	var mobilized: Array[Character] = []
 	mobilized.assign(selected_characters)
@@ -196,7 +222,7 @@ func _on_enemy_pressed(_Enemy: Enemy):
 		_character.character_image.material.set_shader_parameter("active", true)
 	EventBus.character_pressed.emit(null)
 	_update_energy()
-	played_card.execute_card(caster, _Enemy)
+	played_card.execute_card(caster, targets)
 	await get_tree().create_timer(0.1).timeout
 	_test_end_fight()
 	
