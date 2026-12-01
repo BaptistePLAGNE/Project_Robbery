@@ -146,6 +146,43 @@ Le contenu du jeu est défini en **données**, pas en code :
 - Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
+## Méthode de travail (préférences du propriétaire du projet)
+
+- **Langue** : échanger en français. Le propriétaire est débutant avec Claude Code : expliquer les commandes git et Godot à lancer, une commande par bloc.
+- **Branches** : une branche par lot de travail, créée depuis `main` à jour, avec un nom explicite (`fix/...`, `feat/...`). Jamais de commit direct sur `main`.
+- **Commits** : **un commit par point traité**. Le message (en français) contient le problème, la **réflexion** (pourquoi cette solution, alternatives écartées, limites) et la liste des modifications. `CLAUDE.md` est mis à jour dans le même commit.
+- **Choix de design** : ne pas trancher seul une règle de jeu (fin de tour, ciblage, équilibrage…). Proposer une recommandation, appliquer ce qui est demandé et signaler explicitement ce qui reste à décider.
+- **Pull requests** : ne les créer que quand le propriétaire le demande. Description en français avec :
+  - un tableau récapitulatif des points traités (criticité, point, **lien vers le commit** `https://github.com/BaptistePLAGNE/Project_Robbery/pull/<n>/commits/<sha>`, résumé) ;
+  - une section « Choix faits, à valider » ;
+  - une checklist « À vérifier dans Godot ».
+  Mettre la description à jour quand de nouveaux commits arrivent. Fusion par **merge commit** (pas de squash) pour garder les commits et leurs liens.
+- **Fichiers `.uid`** : Godot les génère à l'ouverture du projet. Quand un script est créé hors de l'éditeur, le propriétaire ouvre Godot puis committe lui-même les `.uid` générés (et les `.tres` / `.tscn` / `project.godot` que l'éditeur réenregistre). Godot n'écrit pas les valeurs par défaut dans les `.tres` : une ligne qui disparaît pour cette raison est normale.
+- **Changer de branche** : fermer Godot avant (`git switch`, `git pull`), sinon l'éditeur peut garder les anciennes versions en mémoire et les réenregistrer par-dessus.
+- **Tester avant de présenter** : quand Godot est disponible en ligne de commande, lancer au minimum `godot --headless --path . --quit` (erreurs de script) avant de présenter une modification, puis les tests automatisés quand ils existeront. Sous Windows, utiliser l'exécutable `Godot_v4.6-stable_win64_console.exe`, qui affiche la sortie dans le terminal. Le visuel (positions, animations) est vérifié par le propriétaire, ou par des captures d'écran faites depuis le jeu.
+
+## Feuille de route et décisions en cours
+
+**Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
+1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
+2. **Corrections P0** sur la branche `fix/audit-p0` : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
+3. **Architecture** : classe de base `Combatant`, effets extensibles + `target_type`, découpage de `FightManager` (fin de combat → `fight_end(result)` au lieu de `quit()`), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
+4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
+5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
+
+**Décisions prises :**
+- Énergie = nombre de personnages à mobiliser ; une carte se joue avec **exactement** `cost_value` personnages, le premier sélectionné est le lanceur.
+- Bouclier : celui des personnages disparaît au début du tour du joueur, celui des ennemis au début de leur tour.
+- Buffs / debuffs : actifs tout le combat.
+- Équipe de départ fixe de 3 braqueurs (`CharacterDatabase`, équipe `"starter"`).
+- **Carte sélectionnée centrée** : le propriétaire veut qu'elle ressorte au centre de l'écran (c'est l'intention du x = 350 actuel). Solution proposée : un nœud repère `SelectedCardAnchor` placé au centre dans `CombatUI`, la carte animée vers sa position globale, et `top_level = true` pendant la sélection pour que le `HBoxContainer` ne la replace pas. À confirmer par le propriétaire au moment de l'implémenter.
+
+**Questions encore ouvertes :**
+- Règle de fin de tour : compléter la main jusqu'à 5 (actuel) ou défausser toute la main puis repiocher 5 (Slay the Spire).
+- Représentation du deck dynamique du `World_Manager` : nœud avec sous-nodes ou `Array[CardData]`.
+- Nom de la ressource personnage : `CharacterData` choisi (convention anglaise) alors que le propriétaire avait proposé « PersonnageData » ; il a validé la PR sans demander de renommage.
+- Choix de convention de nommage des fichiers et dossiers (snake_case du guide officiel, ou PascalCase) à trancher avant la PR de renommage.
+
 ## Points d'attention connus
 
 Criticité notée de **1 à 5** (5 = le plus critique) :
