@@ -15,6 +15,8 @@ extends Control
 @export var hover_scale: float = 1.03
 @export var hover_up: float = -10
 @export var scale_duration: float = 0.3
+# Échelle de la carte sélectionnée, envoyée au centre de l'écran.
+@export var selected_scale: float = 1.3
 
 var data: CardData
 var tween: Tween
@@ -28,21 +30,53 @@ func _ready():
 	EventBus.card_selected.connect(_on_card_selected)
 	EventBus.hand_update.connect(_on_hand_update)
 
-func _on_card_selected(card: Card):
+# Carte sélectionnée : elle sort de la main (top_level) et rejoint le centre
+# de l'écran ; désélectionnée, elle revient à sa place dans la main.
+func _on_card_selected(card: Card) -> void:
 	if card == self:
+		if is_selected:
+			return
 		is_selected = true
 		z_index = 100
-		_animate_scale(Vector2.ONE * hover_scale*hover_scale, hover_up*20, 350)		
-	else:
-		if is_selected:
-			z_index = 0
-			_animate_scale(Vector2.ONE, y_position_base, x_position_base)
-			is_selected = false
+		_leave_hand()
+		var screen_center: Vector2 = get_viewport_rect().size / 2.0
+		# Le pivot est au centre de la carte : l'agrandissement ne la décale pas.
+		_animate_to(Vector2.ONE * selected_scale, screen_center - size / 2.0)
+	elif is_selected:
+		is_selected = false
+		z_index = 0
+		_return_to_hand()
 
-func _on_hand_update():
+# Une carte top_level n'est plus placée par le HBoxContainer : sa position
+# devient celle de l'écran (canvas). On convertit `position` entre les deux
+# repères pour éviter un saut. (global_position ne convient pas : avec un
+# pivot au centre et une échelle ≠ 1, il inclut le décalage dû à l'échelle.)
+func _leave_hand() -> void:
+	var start: Vector2 = get_parent().get_global_transform() * position
+	top_level = true
+	position = start
+	get_parent().queue_sort()
+
+func _return_to_hand() -> void:
+	var start: Vector2 = position
+	top_level = false
+	position = get_parent().get_global_transform().affine_inverse() * start
+	get_parent().queue_sort()
+	# Attend que la main ait replacé ses cartes (hand_update a alors mis à
+	# jour la position de repos), puis anime depuis le centre vers cette place.
+	await get_parent().sort_children
+	if is_selected:
+		return
+	position = get_parent().get_global_transform().affine_inverse() * start
+	_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
+
+# Mémorise la position de repos donnée par la main. Ignoré pendant la
+# sélection : la carte est alors hors de la main (top_level).
+func _on_hand_update() -> void:
+	if is_selected:
+		return
 	x_position_base = position.x
 	y_position_base = position.y
-	pivot_offset = position
 
 func init_card(card_data: CardData) -> void:
 	data = card_data
@@ -53,25 +87,28 @@ func init_card(card_data: CardData) -> void:
 	# L'illustration de la scène sert de placeholder tant que la carte n'a pas de texture.
 	if card_data.texture != null:
 		card_image.texture = card_data.texture
+	# Pivot au centre : survol et sélection agrandissent la carte autour de son centre.
 	set_pivot_offset_ratio(Vector2(0.5, 0.5))
-	##pivot_offset = size / 2
 
-func _animate_scale(target_scale: Vector2, target_y: float, target_x: float) -> void:
+# Un seul tween à la fois : le précédent est arrêté pour que deux
+# animations ne se disputent pas la position ou l'échelle.
+func _animate_to(target_scale: Vector2, target_position: Vector2) -> void:
+	if tween and tween.is_valid():
+		tween.kill()
 	tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(self, "scale", target_scale, scale_duration)
-	tween.parallel().tween_property(self, "position:y", target_y, scale_duration)
-	tween.parallel().tween_property(self, "position:x", target_x, scale_duration)
+	tween.parallel().tween_property(self, "position", target_position, scale_duration)
 
 func _on_mouse_entered() -> void:
 	if is_selected:
 		return
 	z_index = 10
-	_animate_scale(Vector2.ONE * hover_scale, y_position_base + hover_up, x_position_base)
+	_animate_to(Vector2.ONE * hover_scale, Vector2(x_position_base, y_position_base + hover_up))
 
 func _on_mouse_exited() -> void:
 	if is_selected:
 		return
-	_animate_scale(Vector2.ONE, y_position_base, x_position_base)
+	_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
 	z_index = 0
 
 func _on_gui_input(event: InputEvent) -> void:

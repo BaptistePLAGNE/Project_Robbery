@@ -95,10 +95,12 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 **`CardPile.gd` (classe `CardPile`)** : affichage d'une pile face cachée (pioche ou défausse). `set_count(n)` dessine jusqu'à `max_layers` couches décalées de `layer_offset` pour donner du volume, un contour estompé si la pile est vide, et un label « Pioche : n ». Le dos de carte est un placeholder (`Panel` + `StyleBoxFlat`, couleurs exportées), construit par code. `CombatUI` met les deux piles à jour sur `EventBus.piles_changed`, émis par `HandManager` à chaque `setup_deck()`, `draw_card()` et carte défaussée.
 
 **`CardUI.gd` (classe `Card`)** : comportement d'une carte dans la main.
-- `hand_update` → mémorise `x_position_base` / `y_position_base` (position de repos).
+- `hand_update` → mémorise `x_position_base` / `y_position_base` (position de repos), sauf pendant la sélection (carte hors de la main).
+- Pivot au centre (`set_pivot_offset_ratio(0.5, 0.5)` dans `init_card()`) : survol et sélection agrandissent la carte autour de son centre.
+- `_animate_to(scale, position)` : **un seul tween à la fois**, le précédent est arrêté (`kill()`).
 - Survol (`mouse_entered/exited`) → tween d'échelle (`hover_scale`) et de hauteur (`hover_up`), `z_index` à 10.
 - Clic gauche (`gui_input`) → `EventBus.card_pressed`.
-- `card_selected` → la carte sélectionnée s'agrandit, monte et passe au premier plan (`z_index` 100) ; les autres reviennent à leur position de repos.
+- `card_selected` → la carte sélectionnée sort de la main (`top_level = true`, le `HBoxContainer` ne la place plus et les autres cartes se resserrent), passe au premier plan (`z_index` 100) et rejoint le **centre de l'écran** (calculé depuis `get_viewport_rect()`), agrandie à `selected_scale`. Désélectionnée, elle repasse dans la main (`top_level = false`), attend le `sort_children` de la main puis s'anime vers sa nouvelle position de repos. `position` est convertie entre le repère de la main et celui de l'écran (pas `global_position`, faussé par l'échelle autour du pivot).
 - `execute_card(caster, target)` → exécute chaque `CardActionData` de `data.base_actions`, émet `EventBus.card_played(data)` (→ défausse), puis `queue_free()`.
 
 ### Autoloads (singletons)
@@ -178,7 +180,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 - Bouclier : celui des personnages disparaît au début du tour du joueur, celui des ennemis au début de leur tour.
 - Buffs / debuffs : actifs tout le combat.
 - Équipe de départ fixe de 3 braqueurs (`CharacterDatabase`, équipe `"starter"`).
-- **Carte sélectionnée centrée** : le propriétaire veut qu'elle ressorte au centre de l'écran (c'est l'intention du x = 350 actuel). Solution proposée : un nœud repère `SelectedCardAnchor` placé au centre dans `CombatUI`, la carte animée vers sa position globale, et `top_level = true` pendant la sélection pour que le `HBoxContainer` ne la replace pas. À confirmer par le propriétaire au moment de l'implémenter.
+- **Carte sélectionnée centrée** (validé, implémenté) : `top_level = true` pendant la sélection, centre calculé depuis la taille de l'écran (pas de nœud repère `SelectedCardAnchor` : inutile tant que le centre exact convient).
 
 **Questions encore ouvertes :**
 - Règle de fin de tour : compléter la main jusqu'à 5 (actuel) ou défausser toute la main puis repiocher 5 (Slay the Spire).
@@ -199,7 +201,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 3 | **Animations des cartes** : `pivot_offset = position` dans `CardUI._on_hand_update()` (position du parent utilisée comme coordonnée locale → l'agrandissement part d'un mauvais point, et écrase le pivot centré d'`init_card()`) ; chaque survol crée un tween sans tuer le précédent (tweens concurrents) ; la carte sélectionnée est envoyée à x = 350 en dur au lieu d'être centrée à l'écran. |
 | 2 | **Toute carte exige de cliquer un ennemi**, même une carte défensive ou de soin : pas de notion de cible (`target_type` : soi, ennemi, tous les ennemis, allié). Bloquant dès l'ajout de ce type de carte. |
 | 2 | **Réglages d'affichage** : pas de filtre de texture « Nearest » (pixel art flou), `window/stretch/aspect = "ignore"` (image déformée sur un autre format d'écran), pas de résolution de base définie (1152×648 par défaut). `EnemyData.texture` ignorée (ligne commentée dans `Enemy.init_enemy()`). |
 | 2 | **Architecture : `Character` et `Enemy` dupliquent leur logique** (dégâts, bouclier, buffs, affichage) et ne partagent qu'un contrat implicite (duck typing). → classe de base `Combatant`, signaux `hp_changed` / `shield_changed` / `died` écoutés par l'affichage ; mort gérée par signal au lieu de `queue_free()` + `is_queued_for_deletion()`. |
@@ -212,8 +213,8 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
 | 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`CombatUI`, `HandManager` dans `FightManager`/`CombatUI`, `Character_HP`, `Id`, `Description`, `_Enemy`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans le code et la scène, `over_lenght`, `UNKNOW`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
 | 1 | **Typage incomplet** (`turn_count`, `new_enemy`, paramètres de `setup_battle()`, `_ready()` sans `-> void`…) et avertissements GDScript non activés dans les réglages du projet. |
-| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` (×2), `card_scene` / `enemy_scene` dans `CombatUI`, `enemy_selected`, `CharacterImage`, `_remove_card()`, lignes commentées (`#class_name…`, `##pivot_offset…`, `##print…`). |
-| 1 | **Nombres magiques** : taille de main 5 (deux fois), délais 0,5 / 0,1 / 1 s, décalage du pin -100, ratio 1,5 de `_set_Separation()`, x = 350. → constantes ou `@export`. |
+| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` (×2), `card_scene` / `enemy_scene` dans `CombatUI`, `enemy_selected`, `CharacterImage`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
+| 1 | **Nombres magiques** : taille de main 5 (deux fois), délais 0,5 / 0,1 / 1 s, décalage du pin -100, ratio 1,5 de `_set_Separation()`. → constantes ou `@export`. |
 | 1 | **Textes affichés** : mélange anglais / français (« Health = », « End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
 | 1 | **Divers** : intention ennemie créée par code alors que le bouclier est dans la scène ; paramètre de shader `active` qui signifie « grisé » ; `Character` caché dans `_ready()` puis réaffiché par `FightManager` ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |
