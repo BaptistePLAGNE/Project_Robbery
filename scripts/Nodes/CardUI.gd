@@ -25,6 +25,9 @@ var x_position_base: float
 var y_position_base: float
 
 var is_selected: bool = false
+# Souris au-dessus de la carte (suivi même pendant la sélection, pour que la
+# carte reprenne le bon état de survol en revenant dans la main).
+var is_hovered: bool = false
 
 func _ready():
 	EventBus.card_selected.connect(_on_card_selected)
@@ -68,15 +71,26 @@ func _return_to_hand() -> void:
 	if is_selected:
 		return
 	position = get_parent().get_global_transform().affine_inverse() * start
-	_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
+	_animate_to_rest()
 
-# Mémorise la position de repos donnée par la main. Ignoré pendant la
-# sélection : la carte est alors hors de la main (top_level).
+# Mémorise la position de repos donnée par la main. Si la carte était en
+# cours d'animation (survol, sortie de survol) ou est survolée, son tween
+# visait l'ancienne position et écraserait le rangement : on la relance
+# vers la nouvelle. Ignoré pendant la sélection (carte hors de la main).
 func _on_hand_update() -> void:
 	if is_selected:
 		return
 	x_position_base = position.x
 	y_position_base = position.y
+	if is_hovered or (tween and tween.is_running()):
+		_animate_to_rest()
+
+# Anime la carte vers sa position de repos, levée si elle est survolée.
+func _animate_to_rest() -> void:
+	if is_hovered:
+		_animate_to(Vector2.ONE * hover_scale, Vector2(x_position_base, y_position_base + hover_up))
+	else:
+		_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
 
 func init_card(card_data: CardData) -> void:
 	data = card_data
@@ -100,15 +114,17 @@ func _animate_to(target_scale: Vector2, target_position: Vector2) -> void:
 	tween.parallel().tween_property(self, "position", target_position, scale_duration)
 
 func _on_mouse_entered() -> void:
+	is_hovered = true
 	if is_selected:
 		return
 	z_index = 10
-	_animate_to(Vector2.ONE * hover_scale, Vector2(x_position_base, y_position_base + hover_up))
+	_animate_to_rest()
 
 func _on_mouse_exited() -> void:
+	is_hovered = false
 	if is_selected:
 		return
-	_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
+	_animate_to_rest()
 	z_index = 0
 
 func _on_gui_input(event: InputEvent) -> void:
