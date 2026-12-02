@@ -29,9 +29,23 @@ var is_selected: bool = false
 # carte reprenne le bon état de survol en revenant dans la main).
 var is_hovered: bool = false
 
+# Position affichée à l'image précédente (repère de la main). Au rangement,
+# le HBoxContainer place la carte d'un coup : on la remet ici et on l'anime
+# vers sa nouvelle place, pour qu'elle glisse au lieu de se téléporter.
+var _displayed_position: Vector2
+# false tant que la main n'a jamais placé la carte (carte qui vient d'être
+# piochée : elle apparaît directement à sa place).
+var _has_rest_position: bool = false
+
 func _ready():
 	EventBus.card_selected.connect(_on_card_selected)
 	EventBus.hand_update.connect(_on_hand_update)
+
+func _process(_delta: float) -> void:
+	# Hors de la main (top_level), position est dans le repère de l'écran :
+	# on ne la mémorise pas.
+	if not top_level:
+		_displayed_position = position
 
 # Carte sélectionnée : elle sort de la main (top_level) et rejoint le centre
 # de l'écran ; désélectionnée, elle revient à sa place dans la main.
@@ -73,16 +87,23 @@ func _return_to_hand() -> void:
 	position = get_parent().get_global_transform().affine_inverse() * start
 	_animate_to_rest()
 
-# Mémorise la position de repos donnée par la main. Si la carte était en
-# cours d'animation (survol, sortie de survol) ou est survolée, son tween
-# visait l'ancienne position et écraserait le rangement : on la relance
-# vers la nouvelle. Ignoré pendant la sélection (carte hors de la main).
+# Mémorise la position de repos donnée par la main, puis anime la carte vers
+# elle si besoin :
+# - la main l'a déplacée (une carte est sortie ou revenue) : elle repart de
+#   sa position affichée et glisse vers sa nouvelle place ;
+# - elle est survolée ou en cours d'animation : son tween visait l'ancienne
+#   place et écraserait le rangement, on le relance vers la nouvelle.
+# Ignoré pendant la sélection (carte hors de la main).
 func _on_hand_update() -> void:
 	if is_selected:
 		return
 	x_position_base = position.x
 	y_position_base = position.y
-	if is_hovered or (tween and tween.is_running()):
+	var moved_by_hand: bool = _has_rest_position and not position.is_equal_approx(_displayed_position)
+	_has_rest_position = true
+	if moved_by_hand:
+		position = _displayed_position
+	if moved_by_hand or is_hovered or (tween and tween.is_running()):
 		_animate_to_rest()
 
 # Anime la carte vers sa position de repos, levée si elle est survolée.
