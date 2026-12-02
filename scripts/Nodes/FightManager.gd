@@ -136,13 +136,8 @@ func _ready() -> void:
 		var new_character: Character = character_scene.instantiate()
 		character_container.add_child(new_character)
 		
-		var id: int
-		id = character_container.get_child_count() - 1
-		
-		new_character.init_character(team[i], id)
-		new_character.visible = true
-		
-		new_character.global_position = character_spawn_point_array[id].global_position
+		new_character.init_character(team[i])
+		new_character.global_position = character_spawn_point_array[i].global_position
 
 	_update_energy()
 	# Aligne l'interface (bouton « Fin de tour ») sur l'état initial.
@@ -159,7 +154,7 @@ func setup_battle(encounter_id) -> void:
 		new_enemy.global_position = enemy_spawn_point_array[i].global_position
 	
 func enemy_turn() -> bool:
-	for enemy in enemy_container.get_children():
+	for enemy in _get_alive_enemies():
 		# On ne cible que les personnages encore en vie : si l'équipe est
 		# entièrement morte, les ennemis restants ne jouent pas.
 		var alive_characters: Array[Character] = _get_alive_characters()
@@ -170,11 +165,12 @@ func enemy_turn() -> bool:
 		await get_tree().create_timer(0.5).timeout
 	return true
 
-# Personnages encore présents et non marqués pour destruction (queue_free).
+# Personnages encore en vie (un mort reste enfant du conteneur jusqu'à la
+# fin de l'image, à cause de queue_free : on teste is_alive).
 func _get_alive_characters() -> Array[Character]:
 	var alive: Array[Character] = []
-	for _character in character_container.get_children():
-		if not _character.is_queued_for_deletion():
+	for _character: Character in character_container.get_children():
+		if _character.is_alive:
 			alive.append(_character)
 	return alive
 
@@ -184,7 +180,7 @@ func _get_alive_characters() -> Array[Character]:
 func _on_enemy_pressed(_Enemy: Enemy):
 	if state != CombatState.PLAYER_TURN or not _is_card_playable():
 		return
-	var targets: Array[Node2D] = []
+	var targets: Array[Combatant] = []
 	match card_selected.data.target_type:
 		CardData.TargetType.ENEMY:
 			targets.append(_Enemy)
@@ -203,13 +199,13 @@ func _is_card_playable() -> bool:
 	if selected_characters.size() != card_selected.data.cost_value:
 		return false
 	for _character in selected_characters:
-		if not is_instance_valid(_character) or not _character.available:
+		if not is_instance_valid(_character) or not _character.is_alive or not _character.available:
 			return false
 	return true
 
 # Joue la carte sélectionnée sur les cibles données (déjà choisies selon son
 # target_type). À n'appeler que si _is_card_playable().
-func _play_selected_card(targets: Array[Node2D]) -> void:
+func _play_selected_card(targets: Array[Combatant]) -> void:
 	var caster: Character = selected_characters[0]
 	var mobilized: Array[Character] = []
 	mobilized.assign(selected_characters)
@@ -218,8 +214,7 @@ func _play_selected_card(targets: Array[Node2D]) -> void:
 	# détruite, elle ne doit plus jamais être référencée.
 	card_selected = null
 	for _character in mobilized:
-		_character.available = false
-		_character.character_image.material.set_shader_parameter("active", true)
+		_character.set_available(false)
 	EventBus.character_pressed.emit(null)
 	_update_energy()
 	played_card.execute_card(caster, targets)
@@ -251,9 +246,8 @@ func _on_end_round_pressed() -> void:
 	# Début du tour du joueur : personnages de nouveau disponibles et
 	# boucliers remis à zéro (le bouclier ne protège que pendant le tour
 	# ennemi qui suit le moment où il a été posé).
-	for _character in character_container.get_children():
-		_character.available = true
-		_character.character_image.material.set_shader_parameter("active", false)
+	for _character in _get_alive_characters():
+		_character.set_available(true)
 		_character.reset_shield()
 	_update_energy()
 	_set_state(CombatState.PLAYER_TURN)
@@ -285,11 +279,11 @@ func _test_end_fight() -> bool:
 	_finish_fight(result)
 	return true
 
-# Ennemis encore présents et non marqués pour destruction (queue_free).
+# Ennemis encore en vie (même remarque que _get_alive_characters()).
 func _get_alive_enemies() -> Array[Enemy]:
 	var alive: Array[Enemy] = []
-	for _enemy in enemy_container.get_children():
-		if not _enemy.is_queued_for_deletion():
+	for _enemy: Enemy in enemy_container.get_children():
+		if _enemy.is_alive:
 			alive.append(_enemy)
 	return alive
 

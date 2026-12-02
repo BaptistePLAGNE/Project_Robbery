@@ -38,7 +38,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 ```
 project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader Character.gdshader)
-scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, CombatUI, HandManager, CardUI, CardPile, Enemy, character)
+scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, CombatUI, HandManager, CardUI, CardPile, Combatant, Enemy, character)
 scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase, CharacterDatabase
 scripts/Ressources/      Classes Resource de données (CardData, EnemyData, CharacterData, ActionData et ses sous-classes)
 Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
@@ -59,8 +59,8 @@ FightManager (Node2D, FightManager.gd)      ← scène principale, orchestre le 
 │   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
 │   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
 │   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
-├── Enemy_Container      ← instances de Enemy.tscn
-├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe)
+├── Enemy_Container      ← instances de Enemy.tscn (Enemy hérite de Combatant)
+├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
 ├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
 ├── Character_Selected_Pin   ← modèle caché, dupliqué pour chaque personnage sélectionné
 └── End_Fight_Label
@@ -114,13 +114,16 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `base_actions: Array[CardActionData]` ; `get_display_value()` renvoie la `base_value` de la première action (valeur affichée sur la carte).
 - `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`Enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[EnemyActionData]` ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
-- `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data, id)` l'applique au nœud.
+- `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
 - `ActionData` (classe de base) : `id`, `action_type` (`ATTACK`, `DEFEND`, `BUFF`, `DEBUFF`, `UNKNOW`), `icon`, `base_value`, `execute(caster, target)` et `affects_target()` (true pour `ATTACK` / `DEBUFF`). `CardActionData` et `EnemyActionData` en héritent sans rien ajouter : elles servent à typer les actions des cartes et des ennemis.
 
-**Contrat « combattant » (duck typing)** : `execute()` appelle `take_damage`, `defend`, `apply_buff`, `apply_debuff` sur le caster/la cible et lit `caster.attack_modifier`. `Character` et `Enemy` doivent tous deux exposer ces 4 méthodes et la variable `attack_modifier: int`.
+**Classe de base `Combatant`** (`scripts/Nodes/Combatant.gd`, `extends Node2D`) : `Character` et `Enemy` en héritent. Elle porte `max_hp`, `current_hp`, `current_shield`, `attack_modifier`, `is_alive` et les méthodes appelées par `ActionData.execute(caster: Combatant, target: Combatant)` : `take_damage`, `defend`, `reset_shield`, `apply_buff`, `apply_debuff`. `setup_stats(max_hp)` initialise le tout (appelé par `init_character` / `init_enemy`).
+- **Signaux, pas d'affichage dans la logique** : `hp_changed(current_hp, max_hp)`, `shield_changed(current_shield)`, `attack_modifier_changed(attack_modifier)`, `died(combatant)`. `Combatant._ready()` branche les deux premiers sur `$HP/HPLabel` (le nombre de PV seul) et `$ShieldLabel` : ces deux nœuds sont donc obligatoires dans toute scène de combattant. `Enemy` se branche sur `attack_modifier_changed` pour mettre à jour son intention. Une sous-classe qui redéfinit `_ready()` doit appeler `super()`.
+- **Mort** : `take_damage` bloque les PV à 0 et appelle `_die()` : `is_alive = false`, `died` émis une seule fois, puis `queue_free()` (le combattant disparaît du plateau). Pour savoir qui est vivant, tester `is_alive` (jamais `is_queued_for_deletion()`) : c'est ce que font `FightManager._get_alive_characters()` / `_get_alive_enemies()`.
+- `Character` ajoute `available` et `set_available(bool)` (qui grise le sprite via le shader) ; `Enemy` ajoute l'intention et `execute_turn(target: Combatant)`.
 
-**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._on_end_round_pressed()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour par `_update_shield_ui()`).
+**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._on_end_round_pressed()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour sur le signal `shield_changed`).
 
 **Buffs / debuffs** : chaque combattant a un `attack_modifier` propre à son instance (jamais stocké dans la ressource `EnemyData`, partagée entre ennemis du même type). `apply_buff` l'augmente, `apply_debuff` le diminue ; il reste actif tout le combat. Une action `ATTACK` inflige `max(0, base_value + caster.attack_modifier)`.
 
@@ -147,7 +150,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 ## Conventions
 
 - Langue : commentaires et messages de commit **en français** ; identifiants de code en anglais.
-- Nommage : `class_name` en PascalCase ; fonctions/variables en `snake_case` (quelques exceptions historiques : `Character_HP`, `Description`, `_set_Separation`).
+- Nommage : `class_name` en PascalCase ; fonctions/variables en `snake_case` (quelques exceptions historiques : `Description`, `_set_Separation`).
 - Typage statique GDScript privilégié (`var x: int`, `-> void`, `Array[CardData]`).
 - Nœuds référencés par `@onready var ... = $Chemin` ; les signaux d'éditeur sont connectés dans les `.tscn` (`_on_<node>_<signal>`).
 - Communication inter-systèmes via **`EventBus`** plutôt que par références directes.
@@ -176,7 +179,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
-3. **Architecture** : classe de base `Combatant`, effets extensibles + `target_type`, découpage de `FightManager` (fin de combat → `fight_end(result)` au lieu de `quit()`), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
+3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles + `target_type`, découpage de `FightManager` (fin de combat → `fight_end(result)` au lieu de `quit()`), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
 4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
@@ -206,7 +209,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Architecture : `Character` et `Enemy` dupliquent leur logique** (dégâts, bouclier, buffs, affichage) et ne partagent qu'un contrat implicite (duck typing). → classe de base `Combatant`, signaux `hp_changed` / `shield_changed` / `died` écoutés par l'affichage ; mort gérée par signal au lieu de `queue_free()` + `is_queued_for_deletion()`. |
 | 2 | **Architecture : `FightManager` fait tout** (apparition, sélection, tours, énergie, message d'aide, fin de combat). Fin de combat = `get_tree().quit()` ; le signal `fight_end(int)` est mal déclaré (paramètre nommé `int`) et inutilisé. |
 | 2 | **Architecture : effets non extensibles** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe ». Un nouvel effet demande de modifier l'enum, le `match` d'`ActionData` et les deux combattants. → une sous-classe par effet (Strategy). `get_display_value()` ne reflète que la première action. |
 | 2 | **Architecture : usage de l'`EventBus`** : signaux utilisés comme commandes (`character_pressed(null)` pour vider la sélection, `card_selected` émis à la fois par `FightManager` et `CombatUI`), `hand_update` global alors qu'il ne concerne que la main. → réserver l'EventBus aux événements globaux ; « appeler vers le bas, signaler vers le haut ». |
@@ -214,10 +216,10 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | 2 | **Architecture : interface sous un `Node2D`** : `CombatUI` et `End_Fight_Label` sont des `Control` posés sous `FightManager` (largeur 1152 en dur) au lieu d'un `CanvasLayer`. |
 | 2 | **Bases de données** : `id` incohérents (`CardData.id` vide pour le Pistolet, `"1"` pour le Gobelin et les actions, clés de dictionnaire différentes), dictionnaires non typés (`Dictionary[String, CardData]` possible), `@export` inutile sur un autoload, pas de validation du contenu au démarrage. |
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
-| 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`CombatUI`, `HandManager` dans `FightManager`/`CombatUI`, `Character_HP`, `Id`, `Description`, `_Enemy`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans le code et la scène, `over_lenght`, `UNKNOW`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
+| 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`CombatUI`, `HandManager` dans `FightManager`/`CombatUI`, `Description`, `_Enemy`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans le code et la scène, `over_lenght`, `UNKNOW`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
 | 1 | **Typage incomplet** (`turn_count`, `new_enemy`, paramètres de `setup_battle()`, `_ready()` sans `-> void`…) et avertissements GDScript non activés dans les réglages du projet. |
-| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` (×2), `card_scene` / `enemy_scene` dans `CombatUI`, `enemy_selected`, `CharacterImage`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
+| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` (×2), `card_scene` / `enemy_scene` dans `CombatUI`, `enemy_selected`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
 | 1 | **Nombres magiques** : taille de main 5 (deux fois), délais 0,5 / 0,1 / 1 s, décalage du pin -100, ratio 1,5 de `_set_Separation()`. → constantes ou `@export`. |
-| 1 | **Textes affichés** : mélange anglais / français (« Health = », « End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
+| 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
-| 1 | **Divers** : intention ennemie créée par code alors que le bouclier est dans la scène ; paramètre de shader `active` qui signifie « grisé » ; `Character` caché dans `_ready()` puis réaffiché par `FightManager` ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |
+| 1 | **Divers** : intention ennemie créée par code alors que le bouclier est dans la scène ; paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |

@@ -158,7 +158,7 @@ func _on_gui_input(event: InputEvent) -> void:
 # targets : les cibles choisies selon data.target_type (au moins une).
 # Les actions sur la cible sont appliquées à chaque cible ; celles sur le
 # lanceur (bouclier, buff) une seule fois.
-func execute_card(caster: Node2D, targets: Array[Node2D]) -> void:
+func execute_card(caster: Combatant, targets: Array[Combatant]) -> void:
 	for action in data.base_actions:
 		if action.affects_target():
 			for target in targets:

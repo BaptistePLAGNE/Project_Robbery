@@ -17,7 +17,7 @@ enum ActionType {ATTACK, DEFEND, BUFF, DEBUFF, UNKNOW}
 func affects_target() -> bool:
 	return action_type == ActionType.ATTACK or action_type == ActionType.DEBUFF
 
-func execute(caster: Node2D, target: Node2D) -> void:
+func execute(caster: Combatant, target: Combatant) -> void:
 	match action_type:
 		ActionType.ATTACK:
 			# Dégâts = valeur de l'action + modificateur d'attaque du lanceur, jamais négatifs.

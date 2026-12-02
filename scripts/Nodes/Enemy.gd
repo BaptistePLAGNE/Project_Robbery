@@ -1,13 +1,7 @@
-class_name Enemy extends Node2D
+class_name Enemy extends Combatant
 
 @onready var enemy_image: Sprite2D = $EnemyImage
-@onready var hp_label: Label = $HP/HPLabel
-@onready var shield_label: Label = $ShieldLabel
 
-var current_hp: int
-var current_shield : int
-# Bonus/malus d'attaque propre à cette instance, actif tout le combat.
-var attack_modifier: int = 0
 var data: EnemyData
 
 var current_action : EnemyActionData = null
@@ -20,7 +14,10 @@ var intent_icon: Sprite2D
 var intent_label: Label
 
 func _ready() -> void:
+	super()
 	_create_intent_nodes()
+	# Les dégâts annoncés incluent le modificateur d'attaque.
+	attack_modifier_changed.connect(func(_value: int): _update_intent_ui())
 
 func _create_intent_nodes() -> void:
 	intent_icon = Sprite2D.new()
@@ -37,13 +34,10 @@ func _create_intent_nodes() -> void:
 
 func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
-	current_hp = data.max_hp
-	current_shield = 0
+	setup_stats(data.max_hp)
 	# Le sprite de la scène sert de placeholder tant que l'ennemi n'a pas de texture.
 	if data.texture != null:
 		enemy_image.texture = data.texture
-	hp_label.set_text("Health = "+str(current_hp))
-	_update_shield_ui()
 	plan_next_turn()
 
 # Prépare l'action du prochain tour. On lit l'index AVANT de l'incrémenter :
@@ -77,48 +71,15 @@ func _update_intent_ui() -> void:
 		_:
 			intent_label.set_text("?")
 
-func execute_turn(player_node: Node2D):
+func execute_turn(target: Combatant) -> void:
 	# Début du tour de l'ennemi : son bouclier disparaît avant qu'il n'agisse
 	# (même règle que les personnages au début du tour du joueur).
 	reset_shield()
 	if current_action:
-		current_action.execute(self, player_node)
-	
+		current_action.execute(self, target)
 	plan_next_turn()
 
-func take_damage(base_value: int) -> void:
-	current_shield = current_shield - base_value
-	if current_shield < 0:
-		current_hp = current_hp + current_shield
-		current_shield = 0
-	
-	if current_hp <= 0:
-		queue_free()
-	hp_label.set_text("Health = "+str(current_hp))
-	_update_shield_ui()
-
-func defend(base_value: int) -> void:
-	current_shield = current_shield + base_value
-	_update_shield_ui()
-
-func reset_shield() -> void:
-	current_shield = 0
-	_update_shield_ui()
-
-# Indication du bouclier, sous l'ennemi.
-func _update_shield_ui() -> void:
-	shield_label.set_text("Bouclier : %d" % current_shield)
-	
-func apply_buff(base_value: int) -> void:
-	attack_modifier += base_value
-	_update_intent_ui()
-
-func apply_debuff(base_value: int) -> void:
-	attack_modifier -= base_value
-	_update_intent_ui()
-
-
-func _on_area_2d_input_event(viewport: Node, event: InputEvent, shape_idx: int) -> void:
+func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
