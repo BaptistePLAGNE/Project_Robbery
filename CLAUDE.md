@@ -28,7 +28,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 
 - **Godot 4.6**, renderer Forward Plus, physique Jolt, driver D3D12 sous Windows.
 - **GDScript** uniquement (pas de C#/.NET).
-- **Affichage** (`project.godot`) : résolution de base **1152×648** (`window/size/viewport_*`), `stretch/mode = viewport`, `stretch/aspect = keep` (bandes noires si l'écran n'est pas en 16:9), filtre de texture par défaut **Nearest** (pixel art net). Les positions des scènes sont pensées pour 1152×648.
+- **Affichage** (`project.godot`) : résolution de base **1152×648**, `stretch/mode = viewport`, `stretch/aspect = keep` (bandes noires si l'écran n'est pas en 16:9) : la résolution et `keep` sont les valeurs par défaut de Godot 4, l'éditeur ne les écrit donc pas dans `project.godot` (seuls `stretch/mode` et le filtre y figurent) ; filtre de texture par défaut **Nearest** (pixel art net). Les positions des scènes sont pensées pour 1152×648.
 - Pas de tests automatisés, pas de CI, pas d'addons.
 - Lancement : ouvrir `project.godot` dans l'éditeur Godot 4.6 et lancer (F5). Scène principale : `scenes/FightManager.tscn`.
   En ligne de commande (si Godot est installé) : `godot --path . ` ou vérification de parsing : `godot --headless --path . --quit`.

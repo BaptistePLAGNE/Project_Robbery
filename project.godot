@@ -24,10 +24,7 @@ CharacterDatabase="*res://scripts/Autoload/CharacterDatabase.gd"
 
 [display]
 
-window/size/viewport_width=1152
-window/size/viewport_height=648
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
 
 [physics]
 
