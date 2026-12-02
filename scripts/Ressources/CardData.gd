@@ -5,8 +5,15 @@ extends Resource
 @export var id: String = ""
 @export var name: String = ""
 @export var Description: String = ""
+# Cible de la carte, qui décide du clic qui la joue :
+# - ENEMY : clic sur l'ennemi visé ;
+# - ALL_ENEMIES : clic sur n'importe quel ennemi, la carte les touche tous ;
+# - SELF : clic sur le lanceur (premier personnage sélectionné).
+enum TargetType { ENEMY, ALL_ENEMIES, SELF }
+
 # Coût = nombre de personnages à mobiliser pour jouer la carte.
 @export var cost_value: int = 1
+@export var target_type: TargetType = TargetType.ENEMY
 @export var texture: Texture2D
 @export var base_actions: Array[CardActionData] = []
 

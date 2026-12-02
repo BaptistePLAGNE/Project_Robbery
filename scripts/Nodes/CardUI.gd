@@ -15,6 +15,8 @@ extends Control
 @export var hover_scale: float = 1.03
 @export var hover_up: float = -10
 @export var scale_duration: float = 0.3
+# Échelle de la carte sélectionnée, envoyée au centre de l'écran.
+@export var selected_scale: float = 1.3
 
 var data: CardData
 var tween: Tween
@@ -23,26 +25,93 @@ var x_position_base: float
 var y_position_base: float
 
 var is_selected: bool = false
+# Souris au-dessus de la carte (suivi même pendant la sélection, pour que la
+# carte reprenne le bon état de survol en revenant dans la main).
+var is_hovered: bool = false
+
+# Position affichée à l'image précédente (repère de la main). Au rangement,
+# le HBoxContainer place la carte d'un coup : on la remet ici et on l'anime
+# vers sa nouvelle place, pour qu'elle glisse au lieu de se téléporter.
+var _displayed_position: Vector2
+# false tant que la main n'a jamais placé la carte (carte qui vient d'être
+# piochée : elle apparaît directement à sa place).
+var _has_rest_position: bool = false
 
 func _ready():
 	EventBus.card_selected.connect(_on_card_selected)
 	EventBus.hand_update.connect(_on_hand_update)
 
-func _on_card_selected(card: Card):
+func _process(_delta: float) -> void:
+	# Hors de la main (top_level), position est dans le repère de l'écran :
+	# on ne la mémorise pas.
+	if not top_level:
+		_displayed_position = position
+
+# Carte sélectionnée : elle sort de la main (top_level) et rejoint le centre
+# de l'écran ; désélectionnée, elle revient à sa place dans la main.
+func _on_card_selected(card: Card) -> void:
 	if card == self:
+		if is_selected:
+			return
 		is_selected = true
 		z_index = 100
-		_animate_scale(Vector2.ONE * hover_scale*hover_scale, hover_up*20, 350)		
-	else:
-		if is_selected:
-			z_index = 0
-			_animate_scale(Vector2.ONE, y_position_base, x_position_base)
-			is_selected = false
+		_leave_hand()
+		var screen_center: Vector2 = get_viewport_rect().size / 2.0
+		# Le pivot est au centre de la carte : l'agrandissement ne la décale pas.
+		_animate_to(Vector2.ONE * selected_scale, screen_center - size / 2.0)
+	elif is_selected:
+		is_selected = false
+		z_index = 0
+		_return_to_hand()
 
-func _on_hand_update():
+# Une carte top_level n'est plus placée par le HBoxContainer : sa position
+# devient celle de l'écran (canvas). On convertit `position` entre les deux
+# repères pour éviter un saut. (global_position ne convient pas : avec un
+# pivot au centre et une échelle ≠ 1, il inclut le décalage dû à l'échelle.)
+func _leave_hand() -> void:
+	var start: Vector2 = get_parent().get_global_transform() * position
+	top_level = true
+	position = start
+	get_parent().queue_sort()
+
+func _return_to_hand() -> void:
+	var start: Vector2 = position
+	top_level = false
+	position = get_parent().get_global_transform().affine_inverse() * start
+	get_parent().queue_sort()
+	# Attend que la main ait replacé ses cartes (hand_update a alors mis à
+	# jour la position de repos), puis anime depuis le centre vers cette place.
+	await get_parent().sort_children
+	if is_selected:
+		return
+	position = get_parent().get_global_transform().affine_inverse() * start
+	_animate_to_rest()
+
+# Mémorise la position de repos donnée par la main, puis anime la carte vers
+# elle si besoin :
+# - la main l'a déplacée (une carte est sortie ou revenue) : elle repart de
+#   sa position affichée et glisse vers sa nouvelle place ;
+# - elle est survolée ou en cours d'animation : son tween visait l'ancienne
+#   place et écraserait le rangement, on le relance vers la nouvelle.
+# Ignoré pendant la sélection (carte hors de la main).
+func _on_hand_update() -> void:
+	if is_selected:
+		return
 	x_position_base = position.x
 	y_position_base = position.y
-	pivot_offset = position
+	var moved_by_hand: bool = _has_rest_position and not position.is_equal_approx(_displayed_position)
+	_has_rest_position = true
+	if moved_by_hand:
+		position = _displayed_position
+	if moved_by_hand or is_hovered or (tween and tween.is_running()):
+		_animate_to_rest()
+
+# Anime la carte vers sa position de repos, levée si elle est survolée.
+func _animate_to_rest() -> void:
+	if is_hovered:
+		_animate_to(Vector2.ONE * hover_scale, Vector2(x_position_base, y_position_base + hover_up))
+	else:
+		_animate_to(Vector2.ONE, Vector2(x_position_base, y_position_base))
 
 func init_card(card_data: CardData) -> void:
 	data = card_data
@@ -53,25 +122,30 @@ func init_card(card_data: CardData) -> void:
 	# L'illustration de la scène sert de placeholder tant que la carte n'a pas de texture.
 	if card_data.texture != null:
 		card_image.texture = card_data.texture
+	# Pivot au centre : survol et sélection agrandissent la carte autour de son centre.
 	set_pivot_offset_ratio(Vector2(0.5, 0.5))
-	##pivot_offset = size / 2
 
-func _animate_scale(target_scale: Vector2, target_y: float, target_x: float) -> void:
+# Un seul tween à la fois : le précédent est arrêté pour que deux
+# animations ne se disputent pas la position ou l'échelle.
+func _animate_to(target_scale: Vector2, target_position: Vector2) -> void:
+	if tween and tween.is_valid():
+		tween.kill()
 	tween = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(self, "scale", target_scale, scale_duration)
-	tween.parallel().tween_property(self, "position:y", target_y, scale_duration)
-	tween.parallel().tween_property(self, "position:x", target_x, scale_duration)
+	tween.parallel().tween_property(self, "position", target_position, scale_duration)
 
 func _on_mouse_entered() -> void:
+	is_hovered = true
 	if is_selected:
 		return
 	z_index = 10
-	_animate_scale(Vector2.ONE * hover_scale, y_position_base + hover_up, x_position_base)
+	_animate_to_rest()
 
 func _on_mouse_exited() -> void:
+	is_hovered = false
 	if is_selected:
 		return
-	_animate_scale(Vector2.ONE, y_position_base, x_position_base)
+	_animate_to_rest()
 	z_index = 0
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -81,8 +155,15 @@ func _on_gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				EventBus.card_pressed.emit(self)
 
-func execute_card(caster: Node2D, target: Node2D):
+# targets : les cibles choisies selon data.target_type (au moins une).
+# Les actions sur la cible sont appliquées à chaque cible ; celles sur le
+# lanceur (bouclier, buff) une seule fois.
+func execute_card(caster: Node2D, targets: Array[Node2D]) -> void:
 	for action in data.base_actions:
-		action.execute(caster, target)
+		if action.affects_target():
+			for target in targets:
+				action.execute(caster, target)
+		else:
+			action.execute(caster, targets[0])
 	EventBus.card_played.emit(data)
 	queue_free()

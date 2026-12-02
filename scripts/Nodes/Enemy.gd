@@ -11,7 +11,8 @@ var attack_modifier: int = 0
 var data: EnemyData
 
 var current_action : EnemyActionData = null
-var turn_count = 0
+# Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
+var turn_count: int = 0
 
 # Intention : action prévue au prochain tour, affichée au-dessus de l'ennemi.
 # Nœuds créés par code (voir _create_intent_nodes()), faute de nœuds dans Enemy.tscn.
@@ -38,14 +39,18 @@ func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
 	current_hp = data.max_hp
 	current_shield = 0
-	#enemy_image.texture = data.texture
+	# Le sprite de la scène sert de placeholder tant que l'ennemi n'a pas de texture.
+	if data.texture != null:
+		enemy_image.texture = data.texture
 	hp_label.set_text("Health = "+str(current_hp))
 	_update_shield_ui()
 	plan_next_turn()
 
+# Prépare l'action du prochain tour. On lit l'index AVANT de l'incrémenter :
+# la première action planifiée (dans init_enemy) est donc possible_actions[0].
 func plan_next_turn() -> void:
+	current_action = data.get_next_action(turn_count)
 	turn_count += 1
-	current_action = data.get_next_action(turn_count, current_action)
 	_update_intent_ui()
 
 func _update_intent_ui() -> void:
