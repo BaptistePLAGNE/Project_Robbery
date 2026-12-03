@@ -1,9 +1,6 @@
 class_name CombatUI
 extends Control
-@onready var node_2d: Control = $"."
-@onready var card_scene: PackedScene = preload("res://scenes/CardUI.tscn")
 @onready var hand: HandManager = $HandManager
-@onready var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
 @onready var end_turn_button: Button = $EndTurnButton
 @onready var energy_label: Label = $EnergyLabel
 @onready var draw_pile: CardPile = $DrawPile

@@ -1,10 +1,5 @@
-#class_name Card extends Node2D
 class_name Card
 extends Control
-
-@onready var card_node: Card = $"."
-
-@export var follow_speed: float = 25.0
 
 @onready var card_image: TextureRect = $CardImage
 @onready var value_label: Label = $ValueLabel
@@ -155,7 +150,6 @@ func _on_mouse_exited() -> void:
 	z_index = 0
 
 func _on_gui_input(event: InputEvent) -> void:
-	##print(event.as_text())
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:

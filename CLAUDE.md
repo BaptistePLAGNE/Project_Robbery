@@ -93,7 +93,6 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `_on_card_played(card_data)` (sur le signal `played` de chaque carte, connecté dans `draw_card()`) : ajoute la carte jouée à la défausse.
 - `show_selected(card)` (appelé par `FightManager` sur `PlayerSelection.card_changed`) : appelle `set_selected()` sur chaque carte de la main (`true` pour la carte donnée, `false` pour les autres ; `null` = aucune).
 - **La main n'a pas de liste propre** : ce sont les nœuds `Card` enfants du `HandManager`. Une carte jouée se détruit elle-même (`queue_free()` dans `Card.execute_card()`) et sort donc de la main automatiquement ; seule sa `CardData` part dans la défausse.
-- `_remove_card(card)` : détruit une carte (non utilisé pour l'instant).
 - `_on_child_exiting_tree()` (signal `child_exiting_tree`) : quand une carte quitte la main, relance `_set_Separation()` en différé (la carte est encore comptée au moment du signal).
 - `_set_Separation()` : si la largeur totale des cartes dépasse 2/3 de la largeur du viewport, applique une séparation négative pour les faire se chevaucher ; sinon séparation de 4 px. La largeur d'une carte est mesurée une seule fois par `_get_card_width()` (instance temporaire aussitôt libérée), puis mise en cache.
 - `_on_sort_children()` : à chaque réagencement du conteneur, appelle `on_hand_sorted()` sur chaque carte pour qu'elle mémorise sa position de repos.
@@ -198,7 +197,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
 3. **Architecture** (branche `refactor/architecture`, **fait**, PR à valider) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
 4. **Conventions et outillage**, en trois PR :
-   - **Conventions dans le code** (branche `chore/conventions`, en cours) : `.gitattributes` (**fait**), code mort, typage et avertissements, nombres magiques, noms de variables et de nœuds.
+   - **Conventions dans le code** (branche `chore/conventions`, en cours) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements, nombres magiques, noms de variables et de nœuds.
    - **Outillage** : tests automatisés avec **GUT** (choisi), `gdlint` / `gdformat`, CI GitHub Actions.
    - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
@@ -233,7 +232,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions. |
 | 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
 | 1 | **Typage incomplet** (variables non typées restantes, ex. `CardUI.tween`…) et avertissements GDScript non activés dans les réglages du projet. |
-| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` dans `CombatUI`, `card_scene` / `enemy_scene` dans `CombatUI`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
 | 1 | **Nombres magiques** : ratio 1,5 et séparation 4 de `_set_Separation()`, tailles et positions des nœuds d'intention créés par code. → constantes ou `@export`. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
