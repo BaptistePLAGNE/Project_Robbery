@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://bm4t8jaq3r3h1" path="res://scripts/Nodes/FightManager.gd" id="1_iyj1w"]
 [ext_resource type="PackedScene" uid="uid://btokkvp83v4an" path="res://scenes/CombatUI.tscn" id="2_sjbs0"]
 [ext_resource type="Texture2D" uid="uid://2cy3ifsprkbb" path="res://sprite/Player_Selected.png" id="3_jg1jg"]
+[ext_resource type="Script" uid="uid://gudioreumpl5" path="res://scripts/Nodes/PlayerSelection.gd" id="4_psel"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_xnb1g"]
 font_size = 100
@@ -32,6 +33,10 @@ offset_bottom = 648.0
 position = Vector2(61.000008, 103)
 scale = Vector2(0.085, 0.085)
 texture = ExtResource("3_jg1jg")
+
+[node name="PlayerSelection" type="Node" parent="." node_paths=PackedStringArray("pin_template")]
+script = ExtResource("4_psel")
+pin_template = NodePath("../Character_Selected_Pin")
 
 [node name="BackGround" type="Sprite2D" parent="." unique_id=1494932124]
 

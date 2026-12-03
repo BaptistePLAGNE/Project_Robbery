@@ -16,13 +16,13 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 - Les sprites actuels (pack craftpix « desert enemy ») sont des **placeholders** hors thème, à remplacer quand la démo technique sera plus aboutie : ne pas s'appuyer dessus pour des choix de design.
 
 ### État actuel
-**Démo technique d'un seul combat.** Le joueur pioche dans un deck de départ (pioche mélangée, défausse remélangée quand la pioche est vide) et contrôle une équipe de 3 braqueurs (Le Cerveau, Le Gros Bras, Le Chauffeur, définis en `CharacterData`) face à des ennemis. À chaque tour, il sélectionne une carte, autant de personnages disponibles que son coût, puis un ennemi cible. **L'énergie est le nombre de personnages disponibles** : chaque personnage ne peut être mobilisé qu'une fois par tour (il passe en niveaux de gris une fois utilisé). Quand le joueur termine son tour, chaque ennemi joue son action, puis la main est complétée jusqu'à 5 cartes. En fin de combat (`VICTORY` / `LOSS`), le jeu se ferme (`get_tree().quit()`). Pas encore de plateau, ni de deck qui évolue entre les combats.
+**Démo technique d'un seul combat.** Le joueur pioche dans un deck de départ (pioche mélangée, défausse remélangée quand la pioche est vide) et contrôle une équipe de 3 braqueurs (Le Cerveau, Le Gros Bras, Le Chauffeur, définis en `CharacterData`) face à des ennemis. À chaque tour, il sélectionne une carte, autant de personnages disponibles que son coût, puis un ennemi cible. **L'énergie est le nombre de personnages disponibles** : chaque personnage ne peut être mobilisé qu'une fois par tour (il passe en niveaux de gris une fois utilisé). Quand le joueur termine son tour, chaque ennemi joue son action, puis la main est complétée jusqu'à 5 cartes. En fin de combat (`VICTORY` / `LOSS`), `FightManager` émet `fight_end(result)` ; personne ne l'écoute encore, donc le jeu se ferme. Pas encore de plateau, ni de deck qui évolue entre les combats.
 
 ### Architecture prévue (pas encore implémentée)
 - **`World_Manager`** : à l'image de `FightManager`, il gérera un **monde**, c'est-à-dire une suite de combats et d'autres événements. `FightManager` deviendra une scène instanciée par `World_Manager` pour chaque combat.
 - **Deck du joueur** : il appartiendra au niveau du monde (`World_Manager`) et non au combat. Il sera **dynamique** : le joueur pourra ajouter, supprimer et modifier ses cartes au fil du monde. Deux représentations possibles, à trancher : un nœud avec une sous-node par carte, ou une variable liste (`Array[CardData]`).
-- **Équipe** : de la même façon, l'équipe de braqueurs viendra du `World_Manager` ; aujourd'hui `FightManager.team_id` (`"starter"`) la lit dans `CharacterDatabase`.
-- **À adapter** : aujourd'hui `FightManager._ready()` crée le deck en dur avec `HandManager.setup_deck("starter")` (deck de départ de `CardDatabase`). Il faudra le remplacer par le deck fourni par son parent (`World_Manager`). Comme les cartes pourront être modifiées, le combat devra travailler sur des copies, ou le deck devra stocker des `CardData` propres au joueur, pour ne pas altérer les ressources `.tres` partagées.
+- **Équipe** : de la même façon, l'équipe de braqueurs viendra du `World_Manager` ; aujourd'hui `FightManager.team_id` (`"starter"`, exporté comme `encounter_id` et `deck_id`) la lit dans `CharacterDatabase`.
+- **À adapter** : aujourd'hui `FightManager._ready()` crée le deck avec `HandManager.setup_deck(deck_id)` (deck de départ de `CardDatabase`). Il faudra le remplacer par le deck fourni par son parent (`World_Manager`). Comme les cartes pourront être modifiées, le combat devra travailler sur des copies, ou le deck devra stocker des `CardData` propres au joueur, pour ne pas altérer les ressources `.tres` partagées.
 
 ## Stack
 
@@ -38,7 +38,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 ```
 project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader Character.gdshader)
-scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, CombatUI, HandManager, CardUI, CardPile, Combatant, Enemy, character)
+scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, PlayerSelection, CombatUI, HandManager, CardUI, CardPile, Combatant, Enemy, character)
 scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase, CharacterDatabase
 scripts/Ressources/      Classes Resource de données (CardData, EnemyData, CharacterData) ; `Effects/` : Effect et ses sous-classes
 Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
@@ -51,7 +51,7 @@ sprite/                  Assets graphiques (pack craftpix « desert enemy » + U
 
 ### Arbre de scènes du combat
 ```
-FightManager (Node2D, FightManager.gd)      ← scène principale, orchestre le combat
+FightManager (Node2D, FightManager.gd, class_name FightManager)  ← scène principale, orchestre le combat
 ├── CombatUI (Control, CombatUI.gd)
 │   ├── EndTurnButton
 │   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
@@ -63,6 +63,7 @@ FightManager (Node2D, FightManager.gd)      ← scène principale, orchestre le 
 ├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
 ├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
 ├── Character_Selected_Pin   ← modèle caché, dupliqué pour chaque personnage sélectionné
+├── PlayerSelection (Node, PlayerSelection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
 └── End_Fight_Label
 ```
 
@@ -84,7 +85,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ```
 
 **`HandManager.gd`**
-- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange et vide la défausse. Appelé par `FightManager._ready()` avec `"starter"` (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
+- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange et vide la défausse. Appelé par `FightManager._ready()` avec `deck_id` (`"starter"`) (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
 - `draw_card() -> bool` : prend la carte du dessus de la pioche, instancie `CardUI.tscn`, l'ajoute à la main et recalcule l'espacement. Pioche vide → la défausse est remélangée dans la pioche. Renvoie `false` si pioche et défausse sont vides.
 - `_on_card_played(card_data)` (sur `EventBus.card_played`) : ajoute la carte jouée à la défausse.
 - **La main n'a pas de liste propre** : ce sont les nœuds `Card` enfants du `HandManager`. Une carte jouée se détruit elle-même (`queue_free()` dans `Card.execute_card()`) et sort donc de la main automatiquement ; seule sa `CardData` part dans la défausse.
@@ -128,23 +129,26 @@ Le contenu du jeu est défini en **données**, pas en code :
 - **Mort** : `take_damage` bloque les PV à 0 et appelle `_die()` : `is_alive = false`, `died` émis une seule fois, puis `queue_free()` (le combattant disparaît du plateau). Pour savoir qui est vivant, tester `is_alive` (jamais `is_queued_for_deletion()`) : c'est ce que font `FightManager._get_alive_characters()` / `_get_alive_enemies()`.
 - `Character` ajoute `available` et `set_available(bool)` (qui grise le sprite via le shader) ; `Enemy` ajoute l'intention et `execute_turn(target: Combatant)`.
 
-**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._on_end_round_pressed()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour sur le signal `shield_changed`).
+**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._start_player_turn()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour sur le signal `shield_changed`).
 
 **Buffs / debuffs** : chaque combattant a un `attack_modifier` propre à son instance (jamais stocké dans la ressource `EnemyData`, partagée entre ennemis du même type). `apply_buff` l'augmente, `apply_debuff` le diminue ; il reste actif tout le combat. Un `DamageEffect` inflige `max(0, value + source.attack_modifier)`.
 
 ### Machine à états du combat
-`FightManager.state` (enum `CombatState`) : `PLAYER_TURN` → `ENEMY_TURN` → `PLAYER_TURN`…, ou `VICTORY` / `DEFEAT` (terminaux). Tout changement passe par `_set_state()`, qui refuse de quitter un état terminal (`push_warning`) et n'active le bouton « Fin de tour » qu'en `PLAYER_TURN` (`CombatUI.set_end_turn_enabled()`). `_ready()` se termine par `_set_state(PLAYER_TURN)` pour aligner l'interface sur l'état. Hors de `PLAYER_TURN`, les clics sur carte, personnage, ennemi et le bouton de fin de tour sont ignorés (vider la sélection, `character_pressed(null)`, reste permis). `_test_end_fight() -> bool` compte les combattants **vivants** (`_get_alive_characters()` / `_get_alive_enemies()`), passe en `VICTORY` / `DEFEAT` puis `_finish_fight()` attend 1 s, émet `fight_end` et quitte ; elle renvoie `true` si le combat est terminé (y compris s'il l'était déjà).
+`FightManager.state` (enum `CombatState`) : `PLAYER_TURN` → `ENEMY_TURN` → `PLAYER_TURN`…, ou `VICTORY` / `DEFEAT` (terminaux). Tout changement passe par `_set_state()`, qui refuse de quitter un état terminal (`push_warning`) et n'active le bouton « Fin de tour » qu'en `PLAYER_TURN` (`CombatUI.set_end_turn_enabled()`). `_ready()` se termine par `_set_state(PLAYER_TURN)` pour aligner l'interface sur l'état. Hors de `PLAYER_TURN`, les clics sur carte, personnage, ennemi et le bouton de fin de tour sont ignorés (vider la sélection, `character_pressed(null)`, reste permis). Le code de `FightManager` est rangé par sections : apparition (`_spawn_enemies()`, `_spawn_team()`), combattants vivants, interface, actions du joueur, tours (`_play_enemy_turn()`, `_start_player_turn()`, `_refill_hand()`), états et fin de combat. Constantes : `HAND_SIZE` (5), `ENEMY_ACTION_DELAY` (0,5 s), `END_FIGHT_DELAY` (1 s). `_test_end_fight() -> bool` compte les combattants **vivants** (`_get_alive_characters()` / `_get_alive_enemies()`), passe en `VICTORY` / `DEFEAT` puis `_finish_fight()` attend `END_FIGHT_DELAY` (1 s) et émet `fight_end(result: CombatState)` ; si aucun nœud n'est connecté à ce signal (combat lancé seul, sans `World_Manager`), le jeu se ferme (`get_tree().quit()`) ; elle renvoie `true` si le combat est terminé (y compris s'il l'était déjà).
+
+### Sélection du joueur (`PlayerSelection`)
+Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interface : `FightManager` décide quand la sélection est permise et affiche le message. Il porte `card` (carte sélectionnée), `characters` (personnages mobilisés, dans l'ordre : le premier est le lanceur, `get_caster()`) et un pin par personnage (copie de `pin_template` = `Character_Selected_Pin`, décalée de `pin_offset`). Méthodes : `toggle_card()`, `set_card()`, `toggle_character()`, `clear_characters()`, `clear()`, `is_card_playable()` (exactement `cost_value` personnages vivants et disponibles), `is_self_play_click(character)`, `get_hint(available)`. Signaux : `changed` (→ `FightManager._update_selection_hint()`) et `card_changed(card)`.
 
 ### Flux d'un tour
-1. Clic sur une carte → `EventBus.card_pressed` → `FightManager` mémorise/désélectionne la carte et émet `card_selected` (les CardUI s'animent).
-2. Clic sur un personnage disponible → `character_pressed` → il est ajouté à `selected_characters` (ou retiré s'il y était déjà) et un pin s'affiche au-dessus de lui. `character_pressed(null)` vide la sélection.
+1. Clic sur une carte → `EventBus.card_pressed` → `FightManager` appelle `selection.toggle_card()` ; `card_changed` est relayé en `EventBus.card_selected` (les CardUI s'animent).
+2. Clic sur un personnage disponible → `character_pressed` → `selection.toggle_character()` : il est ajouté à la sélection (ou retiré s'il y était déjà) et un pin s'affiche au-dessus de lui. `character_pressed(null)` vide la sélection.
 3. La carte se joue quand elle est **jouable** (`_is_card_playable()` : **exactement `cost_value`** personnages disponibles sélectionnés), par un clic qui dépend de son `target_type` :
    - `ENEMY` : clic sur un ennemi (`enemy_pressed`) → cible = cet ennemi ;
    - `ALL_ENEMIES` : clic sur n'importe quel ennemi → cibles = tous les ennemis vivants ;
    - `SELF` : clic sur le lanceur (premier sélectionné) → cible = le lanceur. Ce clic joue la carte au lieu de désélectionner le personnage ; un clic sur un ennemi est ignoré.
    `_play_selected_card(targets)` : la sélection est vidée, tous les personnages mobilisés deviennent indisponibles, l'énergie est mise à jour, puis `card.execute_card(premier_sélectionné, mobilisés, targets)` (le premier sélectionné est le lanceur), test de fin de combat. Sinon, rien ne se passe.
-   - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… » ; pour une carte `SELF` dont la sélection est complète, « Cliquez sur <lanceur> pour jouer… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
-4. Bouton fin de tour → `end_turn_pressed` → passage en `ENEMY_TURN` (bouton grisé, clics ignorés) → sélection vidée → `enemy_turn()` (chaque ennemi perd son bouclier puis joue son action, par exemple attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), test de fin de combat (en cas de défaite, on s'arrête là), main re-complétée à 5 depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, retour en `PLAYER_TURN`.
+   - **Message d'aide** : tant qu'une carte est sélectionnée et que le nombre de personnages ne correspond pas à son coût, `PlayerSelection.get_hint()` calcule et `FightManager._update_selection_hint()` affiche en rouge, en haut au centre, « Sélectionnez encore N personnage(s)… », « Trop de personnages : retirez-en N… » ou « Pas assez de personnages disponibles… » ; pour une carte `SELF` dont la sélection est complète, « Cliquez sur <lanceur> pour jouer… ». Le message disparaît dès que le compte est bon ou que la carte est désélectionnée. Il est recalculé à chaque sélection/désélection de carte ou de personnage.
+4. Bouton fin de tour → `end_turn_pressed` → passage en `ENEMY_TURN` (bouton grisé, clics ignorés) → sélection vidée → `_play_enemy_turn()` (chaque ennemi perd son bouclier puis joue son action, par exemple attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), test de fin de combat (en cas de défaite, on s'arrête là), puis `_start_player_turn()` : main re-complétée à `HAND_SIZE` depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, retour en `PLAYER_TURN`.
 
 ### Ajouter du contenu
 - **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses effets en sous-ressources, chacun avec son `recipient`, et son `target_type`), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
@@ -184,7 +188,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
-3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (fin de combat → `fight_end(result)` au lieu de `quit()`), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
+3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus, RNG avec graine, `CanvasLayer`, bases de données.
 4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
@@ -214,17 +218,16 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Architecture : `FightManager` fait tout** (apparition, sélection, tours, énergie, message d'aide, fin de combat). Fin de combat = `get_tree().quit()` ; le signal `fight_end(int)` est mal déclaré (paramètre nommé `int`) et inutilisé. |
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
 | 2 | **Architecture : usage de l'`EventBus`** : signaux utilisés comme commandes (`character_pressed(null)` pour vider la sélection, `card_selected` émis à la fois par `FightManager` et `CombatUI`), `hand_update` global alors qu'il ne concerne que la main. → réserver l'EventBus aux événements globaux ; « appeler vers le bas, signaler vers le haut ». |
 | 2 | **Architecture : hasard non maîtrisé** : `randi_range()` et `shuffle()` utilisent le générateur global. Un roguelike a besoin d'un générateur central avec graine (parties et bugs reproductibles). |
 | 2 | **Architecture : interface sous un `Node2D`** : `CombatUI` et `End_Fight_Label` sont des `Control` posés sous `FightManager` (largeur 1152 en dur) au lieu d'un `CanvasLayer`. |
 | 2 | **Bases de données** : `id` incohérents (`CardData.id` vide pour le Pistolet, `"1"` pour le Gobelin, clés de dictionnaire différentes), dictionnaires non typés (`Dictionary[String, CardData]` possible), `@export` inutile sur un autoload, pas de validation du contenu au démarrage. |
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
-| 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`CombatUI`, `HandManager` dans `FightManager`/`CombatUI`, `Description`, `_Enemy`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans le code et la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
-| 1 | **Typage incomplet** (`turn_count`, `new_enemy`, paramètres de `setup_battle()`, `_ready()` sans `-> void`…) et avertissements GDScript non activés dans les réglages du projet. |
-| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` (×2), `card_scene` / `enemy_scene` dans `CombatUI`, `enemy_selected`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
-| 1 | **Nombres magiques** : taille de main 5 (deux fois), délais 0,5 / 0,1 / 1 s, décalage du pin -100, ratio 1,5 de `_set_Separation()`. → constantes ou `@export`. |
+| 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`HandManager` dans `CombatUI`, `Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
+| 1 | **Typage incomplet** (`_ready()` sans `-> void` dans `CardUI`, `combat_ui: Control` faute de `class_name CombatUI`…) et avertissements GDScript non activés dans les réglages du projet. |
+| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` dans `CombatUI`, `card_scene` / `enemy_scene` dans `CombatUI`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
+| 1 | **Nombres magiques** : ratio 1,5 et séparation 4 de `_set_Separation()`, tailles et positions des nœuds d'intention créés par code. → constantes ou `@export`. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
 | 1 | **Divers** : intention ennemie créée par code alors que le bouclier est dans la scène ; paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |
