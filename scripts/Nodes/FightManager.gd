@@ -1,193 +1,140 @@
+# FightManager.gd
+# Orchestre un combat : apparition des combattants, machine à états des
+# tours, jeu des cartes et fin de combat. La sélection du joueur (carte +
+# personnages mobilisés) est déléguée à PlayerSelection.
+class_name FightManager
 extends Node2D
 
-@onready var node_2d: Node2D = $"."
-
-@onready var enemy_spawn_point: Node2D = $Enemy_SpawnPoints/Enemy_SpawnPoint
-@onready var enemy_spawn_point_2: Node2D = $Enemy_SpawnPoints/Enemy_SpawnPoint2
-@onready var enemy_spawn_point_3: Node2D = $Enemy_SpawnPoints/Enemy_SpawnPoint3
-@onready var enemy_spawn_point_4: Node2D = $Enemy_SpawnPoints/Enemy_SpawnPoint4
-@onready var enemy_spawn_point_5: Node2D = $Enemy_SpawnPoints/Enemy_SpawnPoint5
-
-@onready var enemy_spawn_point_array: Array[Node2D] = [enemy_spawn_point,enemy_spawn_point_2,enemy_spawn_point_3,enemy_spawn_point_4,enemy_spawn_point_5]
-
-@onready var charcter_spawn_point: Node2D = $Character_SpawnPoints/Charcter_SpawnPoint
-@onready var charcter_spawn_point_2: Node2D = $Character_SpawnPoints/Charcter_SpawnPoint2
-@onready var charcter_spawn_point_3: Node2D = $Character_SpawnPoints/Charcter_SpawnPoint3
-@onready var character_spawn_point_array: Array[Node2D] = [charcter_spawn_point,charcter_spawn_point_2,charcter_spawn_point_3]
-
-@onready var end_fight_label: Label = $End_Fight_Label
-@onready var CombatUI: Control = $CombatUI
-@onready var character_selected_pin: Sprite2D = $Character_Selected_Pin
-
-@onready var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
-@onready var character_scene: PackedScene = preload("res://scenes/Character.tscn")
-@onready var enemy_container: Node2D = $Enemy_Container
-@onready var character_container: Node2D = $Character_Container
-
-# Équipe jouée dans ce combat (provisoire : viendra du World_Manager).
-@export var team_id: String = "starter"
-
-signal fight_end(int)
+# Émis une fois, à la fin du combat (VICTORY ou DEFEAT), après l'affichage
+# du résultat. Sans personne pour l'écouter (démo lancée seule), le jeu se
+# ferme ; le futur World_Manager s'y branchera pour enchaîner.
+signal fight_end(result: CombatState)
 
 # Machine à états du combat. Les actions du joueur (cartes, personnages,
 # ennemis, fin de tour) ne sont acceptées qu'en PLAYER_TURN ; VICTORY et
 # DEFEAT sont terminaux : plus aucune transition n'en sort.
 enum CombatState { PLAYER_TURN, ENEMY_TURN, VICTORY, DEFEAT }
+
+# Taille de la main au début de chaque tour du joueur.
+const HAND_SIZE: int = 5
+# Pause entre les actions de deux ennemis.
+const ENEMY_ACTION_DELAY: float = 0.5
+# Durée d'affichage du résultat avant fight_end.
+const END_FIGHT_DELAY: float = 1.0
+
+# Équipe, rencontre et deck de ce combat (provisoire : viendront du World_Manager).
+@export var team_id: String = "starter"
+@export var encounter_id: String = "act1_easy_1"
+@export var deck_id: String = "starter"
+
+@onready var enemy_spawn_points: Node2D = $Enemy_SpawnPoints
+@onready var character_spawn_points: Node2D = $Character_SpawnPoints
+@onready var enemy_container: Node2D = $Enemy_Container
+@onready var character_container: Node2D = $Character_Container
+@onready var end_fight_label: Label = $UI/End_Fight_Label
+@onready var combat_ui: CombatUI = $UI/CombatUI
+@onready var selection: PlayerSelection = $PlayerSelection
+
+var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
+var character_scene: PackedScene = preload("res://scenes/Character.tscn")
+
 var state: CombatState = CombatState.PLAYER_TURN
 
-# Personnages mobilisés pour la carte sélectionnée (énergie = nb de personnages).
-var selected_characters: Array[Character] = []
-# Un pin (copie de Character_Selected_Pin) par personnage sélectionné.
-var _selection_pins: Dictionary = {}
-var card_selected : Card
-var enemy_selected : Enemy
-
-func _on_card_selected(card: Card):
-	if state != CombatState.PLAYER_TURN:
-		return
-	if card != card_selected:
-		card_selected = card
-	else:
-		card_selected = null
-	EventBus.card_selected.emit(card_selected)
-	_update_selection_hint()
-	
-	
-# null = vider la sélection ; sinon, ajoute ou retire le personnage de la
-# sélection (plusieurs personnages peuvent être mobilisés pour une carte).
-func _on_character_selected(character: Character):
-	# Vider la sélection (null) reste toujours permis ; sélectionner un
-	# personnage seulement pendant le tour du joueur.
-	if character != null and state != CombatState.PLAYER_TURN:
-		return
-	if character == null:
-		_clear_character_selection()
-		return
-	# Carte « soi-même » : une fois la sélection complète, cliquer sur le
-	# lanceur (premier sélectionné) joue la carte au lieu de le désélectionner.
-	if _is_card_playable() and card_selected.data.target_type == CardData.TargetType.SELF 			and character == selected_characters[0]:
-		_play_selected_card([character])
-		return
-	if selected_characters.has(character):
-		selected_characters.erase(character)
-		_selection_pins[character].queue_free()
-		_selection_pins.erase(character)
-	else:
-		selected_characters.append(character)
-		var pin: Sprite2D = character_selected_pin.duplicate()
-		add_child(pin)
-		pin.position = Vector2(character.position.x, character.position.y-100)
-		pin.visible = true
-		_selection_pins[character] = pin
-	_update_selection_hint()
-
-func _clear_character_selection() -> void:
-	for pin in _selection_pins.values():
-		pin.queue_free()
-	_selection_pins.clear()
-	selected_characters.clear()
-	_update_selection_hint()
-
-# Tant qu'une carte est sélectionnée et que le nombre de personnages ne
-# correspond pas à son coût, un message rouge (non bloquant) l'indique.
-func _update_selection_hint() -> void:
-	if card_selected == null:
-		CombatUI.set_selection_hint("")
-		return
-
-	var cost: int = card_selected.data.cost_value
-	var selected: int = selected_characters.size()
-	var available: int = _get_alive_characters().filter(func(c: Character): return c.available).size()
-
-	if available < cost:
-		CombatUI.set_selection_hint("Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))" % [card_selected.data.name, cost, available])
-	elif selected < cost:
-		CombatUI.set_selection_hint("Sélectionnez encore %d personnage(s) pour jouer « %s »" % [cost - selected, card_selected.data.name])
-	elif selected > cost:
-		CombatUI.set_selection_hint("Trop de personnages : retirez-en %d pour jouer « %s »" % [selected - cost, card_selected.data.name])
-	elif card_selected.data.target_type == CardData.TargetType.SELF:
-		CombatUI.set_selection_hint("Cliquez sur %s pour jouer « %s »" % [selected_characters[0].data.name, card_selected.data.name])
-	else:
-		CombatUI.set_selection_hint("")
-
-# Énergie = personnages vivants encore disponibles ce tour.
-func _update_energy() -> void:
-	var alive: Array[Character] = _get_alive_characters()
-	var available: int = alive.filter(func(c: Character): return c.available).size()
-	CombatUI.update_energy(available, alive.size())
-		
-# Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	EventBus.card_pressed.connect(_on_card_selected)
-	EventBus.character_pressed.connect(_on_character_selected)
+	EventBus.card_pressed.connect(_on_card_pressed)
+	EventBus.character_pressed.connect(_on_character_pressed)
 	EventBus.enemy_pressed.connect(_on_enemy_pressed)
-	EventBus.end_turn_pressed.connect(_on_end_round_pressed)
-	
-	character_selected_pin.visible = false
-	
-	setup_battle("act1_easy_1")
+	EventBus.end_turn_pressed.connect(_on_end_turn_pressed)
+	selection.changed.connect(_update_selection_hint)
+	selection.card_changed.connect(combat_ui.hand.show_selected)
 
-	CombatUI.HandManager.setup_deck("starter")
-	for i in range(5):
-		CombatUI.HandManager.draw_card()
-		
-	var team: Array[CharacterData] = CharacterDatabase.get_team(team_id)
-	for i in range(mini(team.size(), character_spawn_point_array.size())):
-		var new_character: Character = character_scene.instantiate()
-		character_container.add_child(new_character)
-		
-		var id: int
-		id = character_container.get_child_count() - 1
-		
-		new_character.init_character(team[i], id)
-		new_character.visible = true
-		
-		new_character.global_position = character_spawn_point_array[id].global_position
+	_spawn_enemies(encounter_id)
+	_spawn_team(team_id)
+	combat_ui.hand.setup_deck(deck_id)
+	_refill_hand()
 
 	_update_energy()
 	# Aligne l'interface (bouton « Fin de tour ») sur l'état initial.
 	_set_state(CombatState.PLAYER_TURN)
 
+# --- Apparition ---
 
-func setup_battle(encounter_id) -> void:
-	var enemy_datas: Array[EnemyData] = EnemyDatabase.get_encounter(encounter_id)
-	
-	for i in range(enemy_datas.size()):
-		var new_enemy = enemy_scene.instantiate()
+func _spawn_enemies(id: String) -> void:
+	var enemy_datas: Array[EnemyData] = EnemyDatabase.get_encounter(id)
+	var spawn_points: Array[Node] = enemy_spawn_points.get_children()
+	for i in range(mini(enemy_datas.size(), spawn_points.size())):
+		var new_enemy: Enemy = enemy_scene.instantiate()
 		enemy_container.add_child(new_enemy)
 		new_enemy.init_enemy(enemy_datas[i])
-		new_enemy.global_position = enemy_spawn_point_array[i].global_position
-	
-func enemy_turn() -> bool:
-	for enemy in enemy_container.get_children():
-		# On ne cible que les personnages encore en vie : si l'équipe est
-		# entièrement morte, les ennemis restants ne jouent pas.
-		var alive_characters: Array[Character] = _get_alive_characters()
-		if alive_characters.is_empty():
-			break
-		var character: Character = alive_characters[randi_range(0, alive_characters.size() - 1)]
-		enemy.execute_turn(character)
-		await get_tree().create_timer(0.5).timeout
-	return true
+		new_enemy.global_position = spawn_points[i].global_position
 
-# Personnages encore présents et non marqués pour destruction (queue_free).
+func _spawn_team(id: String) -> void:
+	var team: Array[CharacterData] = CharacterDatabase.get_team(id)
+	var spawn_points: Array[Node] = character_spawn_points.get_children()
+	for i in range(mini(team.size(), spawn_points.size())):
+		var new_character: Character = character_scene.instantiate()
+		character_container.add_child(new_character)
+		new_character.init_character(team[i])
+		new_character.global_position = spawn_points[i].global_position
+
+# --- Combattants vivants ---
+
+# Personnages encore en vie (un mort reste enfant du conteneur jusqu'à la
+# fin de l'image, à cause de queue_free : on teste is_alive).
 func _get_alive_characters() -> Array[Character]:
 	var alive: Array[Character] = []
-	for _character in character_container.get_children():
-		if not _character.is_queued_for_deletion():
-			alive.append(_character)
+	for character: Character in character_container.get_children():
+		if character.is_alive:
+			alive.append(character)
 	return alive
 
-# Une carte se joue si exactement cost_value personnages disponibles sont
-# sélectionnés. Le premier sélectionné est le lanceur (son attack_modifier
-# s'applique) ; tous les personnages mobilisés deviennent indisponibles.
-func _on_enemy_pressed(_Enemy: Enemy):
-	if state != CombatState.PLAYER_TURN or not _is_card_playable():
+# Ennemis encore en vie (même remarque que _get_alive_characters()).
+func _get_alive_enemies() -> Array[Enemy]:
+	var alive: Array[Enemy] = []
+	for enemy: Enemy in enemy_container.get_children():
+		if enemy.is_alive:
+			alive.append(enemy)
+	return alive
+
+func _count_available_characters() -> int:
+	return _get_alive_characters().filter(func(c: Character): return c.available).size()
+
+# --- Interface ---
+
+# Énergie = personnages vivants encore disponibles ce tour.
+func _update_energy() -> void:
+	combat_ui.update_energy(_count_available_characters(), _get_alive_characters().size())
+
+# Message rouge non bloquant tant que la sélection ne permet pas de jouer.
+func _update_selection_hint() -> void:
+	combat_ui.set_selection_hint(selection.get_hint(_count_available_characters()))
+
+# --- Actions du joueur ---
+
+func _on_card_pressed(card: Card) -> void:
+	if state != CombatState.PLAYER_TURN:
 		return
-	var targets: Array[Node2D] = []
-	match card_selected.data.target_type:
+	selection.toggle_card(card)
+
+# Ajoute ou retire le personnage de la sélection (plusieurs personnages
+# peuvent être mobilisés pour une carte).
+func _on_character_pressed(character: Character) -> void:
+	if state != CombatState.PLAYER_TURN:
+		return
+	# Carte « soi-même » : cliquer sur le lanceur la joue.
+	if selection.is_self_play_click(character):
+		_play_selected_card([character])
+		return
+	selection.toggle_character(character)
+
+# Clic sur un ennemi : joue la carte si elle vise un ou tous les ennemis.
+func _on_enemy_pressed(enemy: Enemy) -> void:
+	if state != CombatState.PLAYER_TURN or not selection.is_card_playable():
+		return
+	var targets: Array[Combatant] = []
+	match selection.card.data.target_type:
 		CardData.TargetType.ENEMY:
-			targets.append(_Enemy)
+			targets.append(enemy)
 		CardData.TargetType.ALL_ENEMIES:
 			targets.assign(_get_alive_enemies())
 		_:
@@ -195,78 +142,78 @@ func _on_enemy_pressed(_Enemy: Enemy):
 			return
 	_play_selected_card(targets)
 
-# Une carte sélectionnée est jouable si exactement cost_value personnages
-# disponibles (et encore en vie) sont sélectionnés.
-func _is_card_playable() -> bool:
-	if card_selected == null:
-		return false
-	if selected_characters.size() != card_selected.data.cost_value:
-		return false
-	for _character in selected_characters:
-		if not is_instance_valid(_character) or not _character.available:
-			return false
-	return true
-
 # Joue la carte sélectionnée sur les cibles données (déjà choisies selon son
-# target_type). À n'appeler que si _is_card_playable().
-func _play_selected_card(targets: Array[Node2D]) -> void:
-	var caster: Character = selected_characters[0]
-	var mobilized: Array[Character] = []
-	mobilized.assign(selected_characters)
-	var played_card: Card = card_selected
-	# La sélection est vidée AVANT l'attente : la carte jouée va être
-	# détruite, elle ne doit plus jamais être référencée.
-	card_selected = null
-	for _character in mobilized:
-		_character.available = false
-		_character.character_image.material.set_shader_parameter("active", true)
-	EventBus.character_pressed.emit(null)
+# target_type). À n'appeler que si selection.is_card_playable(). Le premier
+# sélectionné est le lanceur ; tous les mobilisés deviennent indisponibles.
+func _play_selected_card(targets: Array[Combatant]) -> void:
+	var played_card: Card = selection.card
+	var caster: Character = selection.get_caster()
+	var mobilized: Array[Combatant] = []
+	mobilized.assign(selection.characters)
+	for character: Character in mobilized:
+		character.set_available(false)
+	# La carte jouée est détruite en fin d'image (queue_free) et marquée
+	# is_played : vider la sélection ensuite ne la fait pas revenir dans la
+	# main. Plus aucune référence n'est gardée sur elle.
+	played_card.execute_card(caster, mobilized, targets)
+	selection.clear()
 	_update_energy()
-	played_card.execute_card(caster, targets)
-	await get_tree().create_timer(0.1).timeout
 	_test_end_fight()
-	
-func _on_end_round_pressed() -> void:
+
+func _on_end_turn_pressed() -> void:
 	# Verrou de tour : un second clic pendant le tour ennemi est ignoré.
 	if state != CombatState.PLAYER_TURN:
 		return
 	_set_state(CombatState.ENEMY_TURN)
-	# Fin de tour : on vide la sélection (CombatUI désélectionne déjà les
-	# cartes visuellement via EventBus.card_selected).
-	card_selected = null
-	EventBus.character_pressed.emit(null)
-	_update_selection_hint()
+	selection.clear()
 
-	#Enemy Turn
-	await enemy_turn()
+	await _play_enemy_turn()
 	# Toute l'équipe est morte pendant le tour ennemi : défaite, on ne
 	# repioche pas et on ne rend pas la main au joueur.
 	if _test_end_fight():
 		return
+	_start_player_turn()
 
-	var cards_to_draw: int = 5 - CombatUI.HandManager.get_child_count()
-	for i in range(cards_to_draw):
-		if not CombatUI.HandManager.draw_card():
+# --- Tours ---
+
+# Chaque ennemi vivant joue son action sur un personnage vivant au hasard.
+func _play_enemy_turn() -> void:
+	for enemy in _get_alive_enemies():
+		var alive_characters: Array[Character] = _get_alive_characters()
+		# Équipe entièrement morte : les ennemis restants ne jouent pas.
+		if alive_characters.is_empty():
 			break
-	# Début du tour du joueur : personnages de nouveau disponibles et
-	# boucliers remis à zéro (le bouclier ne protège que pendant le tour
-	# ennemi qui suit le moment où il a été posé).
-	for _character in character_container.get_children():
-		_character.available = true
-		_character.character_image.material.set_shader_parameter("active", false)
-		_character.reset_shield()
+		enemy.execute_turn(Rng.pick(alive_characters))
+		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+
+# Début du tour du joueur : main complétée, personnages de nouveau
+# disponibles et boucliers remis à zéro (le bouclier ne protège que pendant
+# le tour ennemi qui suit le moment où il a été posé).
+func _start_player_turn() -> void:
+	_refill_hand()
+	for character in _get_alive_characters():
+		character.set_available(true)
+		character.reset_shield()
 	_update_energy()
 	_set_state(CombatState.PLAYER_TURN)
+
+# Complète la main jusqu'à HAND_SIZE (moins si pioche et défausse sont vides).
+func _refill_hand() -> void:
+	var cards_to_draw: int = HAND_SIZE - combat_ui.hand.get_child_count()
+	for i in range(cards_to_draw):
+		if not combat_ui.hand.draw_card():
+			break
+
+# --- États et fin de combat ---
 
 # Change l'état du combat et synchronise l'interface (bouton « Fin de tour »).
 func _set_state(new_state: CombatState) -> void:
 	if state == CombatState.VICTORY or state == CombatState.DEFEAT:
 		push_warning("Transition anormale : changement d'état depuis %s" % CombatState.keys()[state])
 		return
-	else:
-		state = new_state
-		CombatUI.set_end_turn_enabled(state == CombatState.PLAYER_TURN)
-		
+	state = new_state
+	combat_ui.set_end_turn_enabled(state == CombatState.PLAYER_TURN)
+
 # Teste la fin du combat. Renvoie true si le combat est terminé (VICTORY ou
 # DEFEAT), y compris s'il l'était déjà : l'appelant doit alors s'arrêter.
 func _test_end_fight() -> bool:
@@ -275,27 +222,21 @@ func _test_end_fight() -> bool:
 	var result: CombatState
 	if _get_alive_characters().is_empty():
 		result = CombatState.DEFEAT
-		end_fight_label.set_text('LOSS')
+		end_fight_label.set_text("LOSS")
 	elif _get_alive_enemies().is_empty():
 		result = CombatState.VICTORY
-		end_fight_label.set_text('VICTORY')
+		end_fight_label.set_text("VICTORY")
 	else:
 		return false
 	_set_state(result)
 	_finish_fight(result)
 	return true
 
-# Ennemis encore présents et non marqués pour destruction (queue_free).
-func _get_alive_enemies() -> Array[Enemy]:
-	var alive: Array[Enemy] = []
-	for _enemy in enemy_container.get_children():
-		if not _enemy.is_queued_for_deletion():
-			alive.append(_enemy)
-	return alive
-
-# Laisse le résultat affiché une seconde puis ferme le jeu (provisoire :
-# fight_end sera écouté par le World_Manager).
+# Laisse le résultat affiché, puis émet fight_end. Si personne n'écoute
+# (combat lancé seul, sans World_Manager), le jeu se ferme.
 func _finish_fight(result: CombatState) -> void:
-	await get_tree().create_timer(1).timeout
-	fight_end.emit(1 if result == CombatState.VICTORY else 0)
-	get_tree().quit()
+	await get_tree().create_timer(END_FIGHT_DELAY).timeout
+	if fight_end.get_connections().is_empty():
+		get_tree().quit()
+		return
+	fight_end.emit(result)

@@ -25,6 +25,8 @@ var x_position_base: float
 var y_position_base: float
 
 var is_selected: bool = false
+# true une fois jouée : la carte va être détruite, elle ne réagit plus.
+var is_played: bool = false
 # Souris au-dessus de la carte (suivi même pendant la sélection, pour que la
 # carte reprenne le bon état de survol en revenant dans la main).
 var is_hovered: bool = false
@@ -37,9 +39,9 @@ var _displayed_position: Vector2
 # piochée : elle apparaît directement à sa place).
 var _has_rest_position: bool = false
 
-func _ready():
-	EventBus.card_selected.connect(_on_card_selected)
-	EventBus.hand_update.connect(_on_hand_update)
+# Émis quand la carte est jouée, juste avant sa destruction (la main la
+# met dans la défausse).
+signal played(card_data: CardData)
 
 func _process(_delta: float) -> void:
 	# Hors de la main (top_level), position est dans le repère de l'écran :
@@ -47,10 +49,13 @@ func _process(_delta: float) -> void:
 	if not top_level:
 		_displayed_position = position
 
-# Carte sélectionnée : elle sort de la main (top_level) et rejoint le centre
-# de l'écran ; désélectionnée, elle revient à sa place dans la main.
-func _on_card_selected(card: Card) -> void:
-	if card == self:
+# Appelé par la main (HandManager.show_selected()). Sélectionnée, la carte
+# sort de la main (top_level) et rejoint le centre de l'écran ;
+# désélectionnée, elle revient à sa place dans la main.
+func set_selected(selected: bool) -> void:
+	if is_played:
+		return
+	if selected:
 		if is_selected:
 			return
 		is_selected = true
@@ -79,8 +84,8 @@ func _return_to_hand() -> void:
 	top_level = false
 	position = get_parent().get_global_transform().affine_inverse() * start
 	get_parent().queue_sort()
-	# Attend que la main ait replacé ses cartes (hand_update a alors mis à
-	# jour la position de repos), puis anime depuis le centre vers cette place.
+	# Attend que la main ait replacé ses cartes (on_hand_sorted() a alors
+	# mis à jour la position de repos), puis anime depuis le centre vers cette place.
 	await get_parent().sort_children
 	if is_selected:
 		return
@@ -94,7 +99,8 @@ func _return_to_hand() -> void:
 # - elle est survolée ou en cours d'animation : son tween visait l'ancienne
 #   place et écraserait le rangement, on le relance vers la nouvelle.
 # Ignoré pendant la sélection (carte hors de la main).
-func _on_hand_update() -> void:
+# Appelé par la main après chaque rangement (HandManager._on_sort_children()).
+func on_hand_sorted() -> void:
 	if is_selected:
 		return
 	x_position_base = position.x
@@ -155,15 +161,12 @@ func _on_gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				EventBus.card_pressed.emit(self)
 
-# targets : les cibles choisies selon data.target_type (au moins une).
-# Les actions sur la cible sont appliquées à chaque cible ; celles sur le
-# lanceur (bouclier, buff) une seule fois.
-func execute_card(caster: Node2D, targets: Array[Node2D]) -> void:
-	for action in data.base_actions:
-		if action.affects_target():
-			for target in targets:
-				action.execute(caster, target)
-		else:
-			action.execute(caster, targets[0])
-	EventBus.card_played.emit(data)
+# caster : premier personnage sélectionné ; mobilized : tous les personnages
+# mobilisés ; targets : les cibles choisies selon data.target_type. Chaque
+# effet choisit lui-même ses destinataires parmi eux.
+func execute_card(caster: Combatant, mobilized: Array[Combatant], targets: Array[Combatant]) -> void:
+	is_played = true
+	for effect in data.effects:
+		effect.execute(caster, mobilized, targets)
+	played.emit(data)
 	queue_free()
