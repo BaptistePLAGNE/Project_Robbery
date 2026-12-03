@@ -27,11 +27,11 @@ const END_FIGHT_DELAY: float = 1.0
 @export var encounter_id: String = "act1_easy_1"
 @export var deck_id: String = "starter"
 
-@onready var enemy_spawn_points: Node2D = $Enemy_SpawnPoints
-@onready var character_spawn_points: Node2D = $Character_SpawnPoints
-@onready var enemy_container: Node2D = $Enemy_Container
-@onready var character_container: Node2D = $Character_Container
-@onready var end_fight_label: Label = $UI/End_Fight_Label
+@onready var enemy_spawn_points: Node2D = $EnemySpawnPoints
+@onready var character_spawn_points: Node2D = $CharacterSpawnPoints
+@onready var enemy_container: Node2D = $EnemyContainer
+@onready var character_container: Node2D = $CharacterContainer
+@onready var end_fight_label: Label = $UI/EndFightLabel
 @onready var combat_ui: CombatUI = $UI/CombatUI
 @onready var selection: PlayerSelection = $PlayerSelection
 
@@ -97,7 +97,7 @@ func _get_alive_enemies() -> Array[Enemy]:
 	return alive
 
 func _count_available_characters() -> int:
-	return _get_alive_characters().filter(func(c: Character): return c.available).size()
+	return _get_alive_characters().filter(func(c: Character) -> bool: return c.available).size()
 
 # --- Interface ---
 

@@ -60,14 +60,14 @@ FightManager (Node2D, FightManager.gd, class_name FightManager)  ← scène prin
 │   │   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
 │   │   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
 │   │   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
-│   └── End_Fight_Label  ← résultat (VICTORY / LOSS), plein écran et centré, au-dessus de CombatUI
-├── Enemy_Container      ← instances de Enemy.tscn (Enemy hérite de Combatant)
-├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
-├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
-├── Character_Selected_Pin   ← modèle caché, dupliqué pour chaque personnage sélectionné
+│   └── EndFightLabel  ← résultat (VICTORY / LOSS), plein écran et centré, au-dessus de CombatUI
+├── EnemyContainer      ← instances de Enemy.tscn (Enemy hérite de Combatant)
+├── CharacterContainer  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
+├── EnemySpawnPoints (5) / CharacterSpawnPoints (3)
+├── CharacterSelectedPin   ← modèle caché, dupliqué pour chaque personnage sélectionné
 └── PlayerSelection (Node, PlayerSelection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
 ```
-Le monde (combattants, pins, fond) reste sous le `Node2D` ; l'interface est sous le `CanvasLayer` `UI`, dont les `Control` s'ancrent sur la taille de l'écran (pas de largeur en dur). Les `Control` plein écran (`CombatUI`, `End_Fight_Label`) ont `mouse_filter = Ignore` pour laisser passer les clics vers les `Area2D` des combattants.
+Le monde (combattants, pins, fond) reste sous le `Node2D` ; l'interface est sous le `CanvasLayer` `UI`, dont les `Control` s'ancrent sur la taille de l'écran (pas de largeur en dur). Les `Control` plein écran (`CombatUI`, `EndFightLabel`) ont `mouse_filter = Ignore` pour laisser passer les clics vers les `Area2D` des combattants.
 
 ### Arbre de la main de jeu
 ```
@@ -77,14 +77,14 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 │   signal sort_children → _on_sort_children() → card.on_hand_sorted() sur chaque carte
 │   draw_pile / discard_pile : Array[CardData] (données, pas de nœuds)
 └── Card × N (Control, CardUI.gd, scenes/CardUI.tscn)  ← instanciées par draw_card()
-    ├── BaseCardSprite2   (TextureRect)  fond de carte (s-l400.jpg)
+    ├── CardBase         (TextureRect)  fond de carte (s-l400.jpg)
     ├── CostBaseSprite    (TextureRect)  pastille de coût (mana.png)
     ├── ValueBaseSprite   (TextureRect)  pastille de valeur (mana.png)
     ├── CardImage         (TextureRect)  ← CardData.texture (Web-700.png par défaut)
     ├── CostLabel         (Label)        ← CardData.cost_value (centré sur sa pastille, sans retour à la ligne)
     ├── CardLabel         (Label)        ← CardData.name
     ├── ValueLabel        (Label)        ← CardData.get_display_value() (idem)
-    └── CardDescription   (Label)        ← CardData.Description
+    └── CardDescription   (Label)        ← CardData.description
 ```
 
 **`HandManager.gd`**
@@ -93,9 +93,8 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `_on_card_played(card_data)` (sur le signal `played` de chaque carte, connecté dans `draw_card()`) : ajoute la carte jouée à la défausse.
 - `show_selected(card)` (appelé par `FightManager` sur `PlayerSelection.card_changed`) : appelle `set_selected()` sur chaque carte de la main (`true` pour la carte donnée, `false` pour les autres ; `null` = aucune).
 - **La main n'a pas de liste propre** : ce sont les nœuds `Card` enfants du `HandManager`. Une carte jouée se détruit elle-même (`queue_free()` dans `Card.execute_card()`) et sort donc de la main automatiquement ; seule sa `CardData` part dans la défausse.
-- `_remove_card(card)` : détruit une carte (non utilisé pour l'instant).
-- `_on_child_exiting_tree()` (signal `child_exiting_tree`) : quand une carte quitte la main, relance `_set_Separation()` en différé (la carte est encore comptée au moment du signal).
-- `_set_Separation()` : si la largeur totale des cartes dépasse 2/3 de la largeur du viewport, applique une séparation négative pour les faire se chevaucher ; sinon séparation de 4 px. La largeur d'une carte est mesurée une seule fois par `_get_card_width()` (instance temporaire aussitôt libérée), puis mise en cache.
+- `_on_child_exiting_tree()` (signal `child_exiting_tree`) : quand une carte quitte la main, relance `_update_separation()` en différé (la carte est encore comptée au moment du signal).
+- `_update_separation()` : si la largeur totale des cartes dépasse `max_width_ratio` (2/3, `@export`) de la largeur du viewport, applique une séparation négative pour les faire se chevaucher ; sinon `default_separation` (4 px, `@export`). La largeur d'une carte est mesurée une seule fois par `_get_card_width()` (instance temporaire aussitôt libérée), puis mise en cache.
 - `_on_sort_children()` : à chaque réagencement du conteneur, appelle `on_hand_sorted()` sur chaque carte pour qu'elle mémorise sa position de repos.
 
 **`CardPile.gd` (classe `CardPile`)** : affichage d'une pile face cachée (pioche ou défausse). `set_count(n)` dessine jusqu'à `max_layers` couches décalées de `layer_offset` pour donner du volume, un contour estompé si la pile est vide, et un label « Pioche : n ». Le dos de carte est un placeholder (`Panel` + `StyleBoxFlat`, couleurs exportées), construit par code. `CombatUI` met les deux piles à jour sur le signal `HandManager.piles_changed`, émis à chaque `setup_deck()`, `draw_card()` et carte défaussée.
@@ -104,9 +103,9 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `on_hand_sorted()` (appelé par la main) → mémorise `x_position_base` / `y_position_base` (position de repos), sauf pendant la sélection (carte hors de la main). Si la main l'a déplacée (une carte est sortie ou revenue, l'espacement a changé), elle repart de sa position affichée à l'image précédente (`_displayed_position`, mémorisée dans `_process()` hors sélection) et **glisse** vers sa nouvelle place au lieu de s'y téléporter ; une carte qui vient d'être piochée (`_has_rest_position` faux) apparaît directement à sa place. Si elle est survolée (`is_hovered`) ou en cours d'animation, elle relance aussi son animation vers la nouvelle position (`_animate_to_rest()`) : sinon son tween, qui visait l'ancienne position, écraserait le rangement de la main.
 - Pivot au centre (`set_pivot_offset_ratio(0.5, 0.5)` dans `init_card()`) : survol et sélection agrandissent la carte autour de son centre.
 - `_animate_to(scale, position)` : **un seul tween à la fois**, le précédent est arrêté (`kill()`).
-- Survol (`mouse_entered/exited`) → met à jour `is_hovered` (même pendant la sélection) puis `_animate_to_rest()` : échelle `hover_scale` et hauteur `hover_up` si survolée, `z_index` à 10.
+- Survol (`mouse_entered/exited`) → met à jour `is_hovered` (même pendant la sélection) puis `_animate_to_rest()` : échelle `hover_scale` et hauteur `hover_up` si survolée, `z_index` à `HOVER_Z_INDEX` (10).
 - Clic gauche (`gui_input`) → `EventBus.card_pressed`.
-- `set_selected(selected)` (appelé par la main, ignoré une fois la carte jouée : `is_played`) → la carte sélectionnée sort de la main (`top_level = true`, le `HBoxContainer` ne la place plus et les autres cartes se resserrent), passe au premier plan (`z_index` 100) et rejoint le **centre de l'écran** (calculé depuis `get_viewport_rect()`), agrandie à `selected_scale`. Désélectionnée, elle repasse dans la main (`top_level = false`), attend le `sort_children` de la main puis s'anime vers sa nouvelle position de repos. `position` est convertie entre le repère de la main et celui de l'écran (pas `global_position`, faussé par l'échelle autour du pivot).
+- `set_selected(selected)` (appelé par la main, ignoré une fois la carte jouée : `is_played`) → la carte sélectionnée sort de la main (`top_level = true`, le `HBoxContainer` ne la place plus et les autres cartes se resserrent), passe au premier plan (`z_index` à `SELECTED_Z_INDEX`, 100) et rejoint le **centre de l'écran** (calculé depuis `get_viewport_rect()`), agrandie à `selected_scale`. Désélectionnée, elle repasse dans la main (`top_level = false`), attend le `sort_children` de la main puis s'anime vers sa nouvelle position de repos. `position` est convertie entre le repère de la main et celui de l'écran (pas `global_position`, faussé par l'échelle autour du pivot).
 - `execute_card(caster, mobilized, targets)` (tous `Combatant`) → appelle `effect.execute(caster, mobilized, targets)` pour chaque effet de `data.effects`, dans l'ordre (chaque effet choisit ses destinataires) ; passe `is_played` à `true`, émet son signal `played(data)` (→ défausse), puis `queue_free()`.
 
 ### Autoloads (singletons)
@@ -119,10 +118,10 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
-- `CardData` : `id`, `name`, `Description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `effects: Array[Effect]` ; `get_display_value()` renvoie la `value` du premier effet (valeur affichée sur la carte).
+- `CardData` : `id`, `name`, `description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `effects: Array[Effect]` ; `get_display_value()` renvoie la `value` du premier effet (valeur affichée sur la carte).
 - `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`Enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[Effect]` (une action = un seul effet ; sa cible `TARGET` est un personnage vivant tiré au hasard) ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
 - `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data)` l'applique au nœud.
-- **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `intent_icon` / `intent_label` sont créés par code dans `Enemy._ready()` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
+- **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `IntentIcon` / `IntentLabel` sont dans `Enemy.tscn` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
 - **Effets** (`scripts/Ressources/Effects/`, pattern Strategy) : `Effect` (classe de base, `Resource`) porte `value`, `icon` et `recipient` ; chaque sous-classe redéfinit `apply(source, receiver)` et `describe(source)` (texte de l'intention ennemie) :
   - `DamageEffect` : `max(0, value + source.attack_modifier)` dégâts (`get_damage()`) ; défaut `TARGET` ;
   - `ShieldEffect` : `defend(value)` ; défaut `CASTER` ;
@@ -143,7 +142,7 @@ Le contenu du jeu est défini en **données**, pas en code :
 `FightManager.state` (enum `CombatState`) : `PLAYER_TURN` → `ENEMY_TURN` → `PLAYER_TURN`…, ou `VICTORY` / `DEFEAT` (terminaux). Tout changement passe par `_set_state()`, qui refuse de quitter un état terminal (`push_warning`) et n'active le bouton « Fin de tour » qu'en `PLAYER_TURN` (`CombatUI.set_end_turn_enabled()`). `_ready()` se termine par `_set_state(PLAYER_TURN)` pour aligner l'interface sur l'état. Hors de `PLAYER_TURN`, les clics sur carte, personnage, ennemi et le bouton de fin de tour sont ignorés. Le code de `FightManager` est rangé par sections : apparition (`_spawn_enemies()`, `_spawn_team()`), combattants vivants, interface, actions du joueur, tours (`_play_enemy_turn()`, `_start_player_turn()`, `_refill_hand()`), états et fin de combat. Constantes : `HAND_SIZE` (5), `ENEMY_ACTION_DELAY` (0,5 s), `END_FIGHT_DELAY` (1 s). `_test_end_fight() -> bool` compte les combattants **vivants** (`_get_alive_characters()` / `_get_alive_enemies()`), passe en `VICTORY` / `DEFEAT` puis `_finish_fight()` attend `END_FIGHT_DELAY` (1 s) et émet `fight_end(result: CombatState)` ; si aucun nœud n'est connecté à ce signal (combat lancé seul, sans `World_Manager`), le jeu se ferme (`get_tree().quit()`) ; elle renvoie `true` si le combat est terminé (y compris s'il l'était déjà).
 
 ### Sélection du joueur (`PlayerSelection`)
-Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interface : `FightManager` décide quand la sélection est permise et affiche le message. Il porte `card` (carte sélectionnée), `characters` (personnages mobilisés, dans l'ordre : le premier est le lanceur, `get_caster()`) et un pin par personnage (copie de `pin_template` = `Character_Selected_Pin`, décalée de `pin_offset`). Méthodes : `toggle_card()`, `set_card()`, `toggle_character()`, `clear_characters()`, `clear()`, `is_card_playable()` (exactement `cost_value` personnages vivants et disponibles), `is_self_play_click(character)`, `get_hint(available)`. Signaux : `changed` (→ `FightManager._update_selection_hint()`) et `card_changed(card)`.
+Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interface : `FightManager` décide quand la sélection est permise et affiche le message. Il porte `card` (carte sélectionnée), `characters` (personnages mobilisés, dans l'ordre : le premier est le lanceur, `get_caster()`) et un pin par personnage (copie de `pin_template` = `CharacterSelectedPin`, décalée de `pin_offset`). Méthodes : `toggle_card()`, `set_card()`, `toggle_character()`, `clear_characters()`, `clear()`, `is_card_playable()` (exactement `cost_value` personnages vivants et disponibles), `is_self_play_click(character)`, `get_hint(available)`. Signaux : `changed` (→ `FightManager._update_selection_hint()`) et `card_changed(card)`.
 
 ### Flux d'un tour
 1. Clic sur une carte → `EventBus.card_pressed` → `FightManager` appelle `selection.toggle_card()` ; `card_changed` → `HandManager.show_selected()` (les cartes s'animent).
@@ -166,13 +165,15 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 ## Conventions
 
 - Langue : commentaires et messages de commit **en français** ; identifiants de code en anglais.
-- Nommage : `class_name` en PascalCase ; fonctions/variables en `snake_case` (quelques exceptions historiques : `Description`, `_set_Separation`).
-- Typage statique GDScript privilégié (`var x: int`, `-> void`, `Array[CardData]`).
+- Nommage (guide de style GDScript) : `class_name` et **noms de nœuds** en PascalCase (`EnemySpawnPoint1`, `EndFightLabel`) ; fonctions, variables et propriétés exportées en `snake_case` ; constantes en MAJUSCULES. Fichiers et dossiers en snake_case (renommage prévu, voir la feuille de route).
+- **Pas de nombre magique** : une valeur de réglage devient un `@export` (à ajuster dans l'inspecteur) ou une `const` nommée en MAJUSCULES ; un nœud fixe se place dans la scène plutôt que d'être créé par code.
+- **Typage statique obligatoire** (`var x: int`, `-> void`, `Array[CardData]`, `Dictionary[String, CardData]`, variables de boucle sur un tableau non typé, retour des lambdas) : l'avertissement `untyped_declaration` est activé dans `project.godot` (section `[debug]`), l'éditeur signale tout oubli.
 - Nœuds référencés par `@onready var ... = $Chemin` ; les signaux d'éditeur sont connectés dans les `.tscn` (`_on_<node>_<signal>`).
 - Communication : « appeler vers le bas, signaler vers le haut » (un parent appelle les méthodes de ses enfants, un enfant émet des signaux que son parent écoute) ; **`EventBus`** seulement pour les événements d'entrée émis loin de celui qui les traite. Jamais de signal utilisé comme un ordre.
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
 - Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
+- **Fins de ligne LF** partout, imposées par `.gitattributes` (`* text=auto eol=lf`, images et `.psd` en binaire) et `.editorconfig` : indépendant du réglage `core.autocrlf` de la machine.
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
 ## Méthode de travail (préférences du propriétaire du projet)
@@ -196,7 +197,10 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
 3. **Architecture** (branche `refactor/architecture`, **fait**, PR à valider) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
-4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
+4. **Conventions et outillage**, en trois PR :
+   - **Conventions dans le code** (branche `chore/conventions`, **fait**, PR à valider) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques (**fait**), noms de variables et de nœuds (**fait**).
+   - **Outillage** : tests automatisés avec **GUT** (choisi), `gdlint` / `gdformat`, CI GitHub Actions.
+   - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
 **Décisions prises :**
@@ -204,13 +208,13 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - Bouclier : celui des personnages disparaît au début du tour du joueur, celui des ennemis au début de leur tour.
 - Buffs / debuffs : actifs tout le combat.
 - Équipe de départ fixe de 3 braqueurs (`CharacterDatabase`, équipe `"starter"`).
+- **Fichiers et dossiers en snake_case** (guide officiel Godot) ; `class_name` en PascalCase. Tests avec GUT.
 - **Carte sélectionnée centrée** (validé, implémenté) : `top_level = true` pendant la sélection, centre calculé depuis la taille de l'écran (pas de nœud repère `SelectedCardAnchor` : inutile tant que le centre exact convient).
 
 **Questions encore ouvertes :**
 - Règle de fin de tour : compléter la main jusqu'à 5 (actuel) ou défausser toute la main puis repiocher 5 (Slay the Spire).
 - Représentation du deck dynamique du `World_Manager` : nœud avec sous-nodes ou `Array[CardData]`.
 - Nom de la ressource personnage : `CharacterData` choisi (convention anglaise) alors que le propriétaire avait proposé « PersonnageData » ; il a validé la PR sans demander de renommage.
-- Choix de convention de nommage des fichiers et dossiers (snake_case du guide officiel, ou PascalCase) à trancher avant la PR de renommage.
 
 ## Points d'attention connus
 
@@ -226,11 +230,8 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
-| 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
-| 1 | **Typage incomplet** (variables non typées restantes, ex. `CardUI.tween`…) et avertissements GDScript non activés dans les réglages du projet. |
-| 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` dans `CombatUI`, `card_scene` / `enemy_scene` dans `CombatUI`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |
-| 1 | **Nombres magiques** : ratio 1,5 et séparation 4 de `_set_Separation()`, tailles et positions des nœuds d'intention créés par code. → constantes ou `@export`. |
+| 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions. |
+| 1 | **Nommage des fichiers et dossiers** : casse mélangée (`character.gd` en minuscule, `FightManager.gd`, `Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`) ; convention décidée : snake_case, renommage à faire dans l'éditeur Godot. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
-| 1 | **Divers** : intention ennemie créée par code alors que le bouclier est dans la scène ; paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |
+| 1 | **Divers** : paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |

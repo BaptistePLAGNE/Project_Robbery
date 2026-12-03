@@ -21,7 +21,7 @@ signal card_changed(card: Card)
 var card: Card = null
 # Ordre de sélection : le premier est le lanceur.
 var characters: Array[Character] = []
-var _pins: Dictionary = {}
+var _pins: Dictionary[Character, Sprite2D] = {}
 
 func _ready() -> void:
 	if pin_template:
@@ -54,7 +54,7 @@ func toggle_character(character: Character) -> void:
 	changed.emit()
 
 func clear_characters() -> void:
-	for pin in _pins.values():
+	for pin: Sprite2D in _pins.values():
 		pin.queue_free()
 	_pins.clear()
 	characters.clear()

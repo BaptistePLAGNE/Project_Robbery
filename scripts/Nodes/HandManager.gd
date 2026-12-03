@@ -4,8 +4,13 @@ extends HBoxContainer
 # Émis quand la taille de la pioche ou de la défausse change.
 signal piles_changed(draw_count: int, discard_count: int)
 
-@onready var hand: HBoxContainer = $"."
 @onready var card_scene: PackedScene = preload("res://scenes/CardUI.tscn")
+
+# Largeur maximale de la main, en fraction de la largeur de l'écran : au-delà,
+# les cartes se chevauchent.
+@export var max_width_ratio: float = 2.0 / 3.0
+# Espacement entre les cartes quand elles tiennent sans se chevaucher.
+@export var default_separation: int = 4
 
 # Largeur d'une carte, mesurée une seule fois (voir _get_card_width()).
 var _card_width: float = -1.0
@@ -16,7 +21,7 @@ var discard_pile: Array[CardData] = []
 
 func _ready() -> void:
 	# Recalcule l'espacement chaque fois qu'une carte quitte la main
-	# (carte jouée et détruite par queue_free(), ou _remove_card()).
+	# (carte jouée et détruite par queue_free()).
 	child_exiting_tree.connect(_on_child_exiting_tree)
 
 # Prépare la pioche à partir d'un deck de départ, mélangée.
@@ -38,11 +43,10 @@ func draw_card() -> bool:
 		Rng.shuffle(draw_pile)
 
 	var new_card: Card = card_scene.instantiate()
-	hand.add_child(new_card)
+	add_child(new_card)
 	new_card.played.connect(_on_card_played)
 	new_card.init_card(draw_pile.pop_back())
-	new_card.visible = true
-	_set_Separation()
+	_update_separation()
 	_emit_piles_changed()
 	return true
 
@@ -55,25 +59,20 @@ func _emit_piles_changed() -> void:
 	piles_changed.emit(draw_pile.size(), discard_pile.size())
 
 
-func _remove_card(card: Card):
-	# L'espacement est recalculé par _on_child_exiting_tree().
-	card.queue_free()
-
-
 # Au moment de ce signal, la carte est encore comptée parmi les enfants :
 # le recalcul est donc différé à la fin de l'image, une fois qu'elle est partie.
 func _on_child_exiting_tree(_node: Node) -> void:
-	_set_Separation.call_deferred()
+	_update_separation.call_deferred()
 
 
-func _set_Separation():
-	var nb_cards: int = hand.get_child_count()
+func _update_separation() -> void:
+	var nb_cards: int = get_child_count()
 	
-	var over_lenght: int = nb_cards * _get_card_width() - (get_viewport_rect().size.x / 1.5)
-	if over_lenght > 0:
-		hand.add_theme_constant_override("separation",-over_lenght/nb_cards)
+	var overflow: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x * max_width_ratio)
+	if overflow > 0:
+		add_theme_constant_override("separation", -overflow / nb_cards)
 	else:
-		hand.add_theme_constant_override("separation",4)
+		add_theme_constant_override("separation", default_separation)
 
 
 # Mesure la largeur d'une carte sur une instance temporaire, libérée aussitôt,

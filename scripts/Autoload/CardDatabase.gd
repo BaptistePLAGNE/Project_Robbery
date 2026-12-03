@@ -51,14 +51,14 @@ func get_deck(deck_id: String) -> Array[CardData]:
 # Vérifie le contenu : effets présents et non vides, coût positif, decks
 # qui ne référencent que des cartes existantes.
 func _validate() -> void:
-	for card in cards.values():
+	for card: CardData in cards.values():
 		if card.cost_value < 1:
 			push_error("CardDatabase : '%s' a un coût de %d (minimum 1)" % [card.id, card.cost_value])
 		if card.effects.is_empty():
 			push_error("CardDatabase : '%s' n'a aucun effet" % card.id)
 		if card.effects.has(null):
 			push_error("CardDatabase : '%s' a un effet vide" % card.id)
-	for deck_id in STARTER_DECKS:
+	for deck_id: String in STARTER_DECKS:
 		for card_id: String in STARTER_DECKS[deck_id]:
 			if not cards.has(card_id):
 				push_error("CardDatabase : carte inconnue '%s' dans le deck '%s'" % [card_id, deck_id])

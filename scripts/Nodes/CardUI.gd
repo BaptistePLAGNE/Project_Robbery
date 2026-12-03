@@ -1,10 +1,5 @@
-#class_name Card extends Node2D
 class_name Card
 extends Control
-
-@onready var card_node: Card = $"."
-
-@export var follow_speed: float = 25.0
 
 @onready var card_image: TextureRect = $CardImage
 @onready var value_label: Label = $ValueLabel
@@ -17,6 +12,11 @@ extends Control
 @export var scale_duration: float = 0.3
 # Échelle de la carte sélectionnée, envoyée au centre de l'écran.
 @export var selected_scale: float = 1.3
+
+# Ordre d'affichage : carte survolée au-dessus de ses voisines, carte
+# sélectionnée au-dessus de tout.
+const HOVER_Z_INDEX: int = 10
+const SELECTED_Z_INDEX: int = 100
 
 var data: CardData
 var tween: Tween
@@ -59,7 +59,7 @@ func set_selected(selected: bool) -> void:
 		if is_selected:
 			return
 		is_selected = true
-		z_index = 100
+		z_index = SELECTED_Z_INDEX
 		_leave_hand()
 		var screen_center: Vector2 = get_viewport_rect().size / 2.0
 		# Le pivot est au centre de la carte : l'agrandissement ne la décale pas.
@@ -124,7 +124,7 @@ func init_card(card_data: CardData) -> void:
 	cost_label.set_text(str(card_data.cost_value))
 	value_label.set_text(str(card_data.get_display_value()))
 	card_label.set_text(card_data.name)
-	card_description.set_text(card_data.Description)
+	card_description.set_text(card_data.description)
 	# L'illustration de la scène sert de placeholder tant que la carte n'a pas de texture.
 	if card_data.texture != null:
 		card_image.texture = card_data.texture
@@ -144,7 +144,7 @@ func _on_mouse_entered() -> void:
 	is_hovered = true
 	if is_selected:
 		return
-	z_index = 10
+	z_index = HOVER_Z_INDEX
 	_animate_to_rest()
 
 func _on_mouse_exited() -> void:
@@ -155,7 +155,6 @@ func _on_mouse_exited() -> void:
 	z_index = 0
 
 func _on_gui_input(event: InputEvent) -> void:
-	##print(event.as_text())
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:

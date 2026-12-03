@@ -13,6 +13,6 @@ metadata/_custom_type_script = "uid://bxgmua7dui58h"
 script = ExtResource("1_bnopq")
 id = "pistol"
 name = "Pistol"
-Description = "Pew pew"
+description = "Pew pew"
 effects = Array[ExtResource("2_effect")]([SubResource("Resource_rfoa3")])
 metadata/_custom_type_script = "uid://d2laipi4b1y18"

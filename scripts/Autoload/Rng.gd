@@ -47,7 +47,7 @@ func shuffle(array: Array) -> void:
 
 # --seed=N passé après « -- » sur la ligne de commande, sinon null.
 func _seed_from_command_line() -> Variant:
-	for arg in OS.get_cmdline_user_args():
+	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--seed="):
 			var value: String = arg.trim_prefix("--seed=")
 			if value.is_valid_int():
