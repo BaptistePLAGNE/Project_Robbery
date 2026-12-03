@@ -46,7 +46,7 @@ func draw_card() -> bool:
 	add_child(new_card)
 	new_card.played.connect(_on_card_played)
 	new_card.init_card(draw_pile.pop_back())
-	_set_Separation()
+	_update_separation()
 	_emit_piles_changed()
 	return true
 
@@ -62,15 +62,15 @@ func _emit_piles_changed() -> void:
 # Au moment de ce signal, la carte est encore comptée parmi les enfants :
 # le recalcul est donc différé à la fin de l'image, une fois qu'elle est partie.
 func _on_child_exiting_tree(_node: Node) -> void:
-	_set_Separation.call_deferred()
+	_update_separation.call_deferred()
 
 
-func _set_Separation() -> void:
+func _update_separation() -> void:
 	var nb_cards: int = get_child_count()
 	
-	var over_lenght: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x * max_width_ratio)
-	if over_lenght > 0:
-		add_theme_constant_override("separation", -over_lenght / nb_cards)
+	var overflow: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x * max_width_ratio)
+	if overflow > 0:
+		add_theme_constant_override("separation", -overflow / nb_cards)
 	else:
 		add_theme_constant_override("separation", default_separation)
 

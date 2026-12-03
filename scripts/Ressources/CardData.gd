@@ -4,7 +4,7 @@ extends Resource
 
 @export var id: String = ""
 @export var name: String = ""
-@export var Description: String = ""
+@export var description: String = ""
 # Cible de la carte, qui décide du clic qui la joue :
 # - ENEMY : clic sur l'ennemi visé ;
 # - ALL_ENEMIES : clic sur n'importe quel ennemi, la carte les touche tous ;

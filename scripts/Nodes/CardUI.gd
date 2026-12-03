@@ -124,7 +124,7 @@ func init_card(card_data: CardData) -> void:
 	cost_label.set_text(str(card_data.cost_value))
 	value_label.set_text(str(card_data.get_display_value()))
 	card_label.set_text(card_data.name)
-	card_description.set_text(card_data.Description)
+	card_description.set_text(card_data.description)
 	# L'illustration de la scène sert de placeholder tant que la carte n'a pas de texture.
 	if card_data.texture != null:
 		card_image.texture = card_data.texture
