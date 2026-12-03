@@ -52,20 +52,22 @@ sprite/                  Assets graphiques (pack craftpix « desert enemy » + U
 ### Arbre de scènes du combat
 ```
 FightManager (Node2D, FightManager.gd, class_name FightManager)  ← scène principale, orchestre le combat
-├── CombatUI (Control, CombatUI.gd)
-│   ├── EndTurnButton
-│   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
-│   ├── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
-│   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
-│   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
-│   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
+├── UI (CanvasLayer)     ← toute l'interface, dessinée au-dessus du monde, ancrée sur l'écran
+│   ├── CombatUI (Control plein écran, CombatUI.gd, class_name CombatUI ; mouse_filter Ignore)
+│   │   ├── EndTurnButton
+│   │   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
+│   │   ├── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
+│   │   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
+│   │   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
+│   │   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
+│   └── End_Fight_Label  ← résultat (VICTORY / LOSS), plein écran et centré, au-dessus de CombatUI
 ├── Enemy_Container      ← instances de Enemy.tscn (Enemy hérite de Combatant)
 ├── Character_Container  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
 ├── Enemy_SpawnPoints (5) / Character_SpawnPoints (3)
 ├── Character_Selected_Pin   ← modèle caché, dupliqué pour chaque personnage sélectionné
-├── PlayerSelection (Node, PlayerSelection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
-└── End_Fight_Label
+└── PlayerSelection (Node, PlayerSelection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
 ```
+Le monde (combattants, pins, fond) reste sous le `Node2D` ; l'interface est sous le `CanvasLayer` `UI`, dont les `Control` s'ancrent sur la taille de l'écran (pas de largeur en dur). Les `Control` plein écran (`CombatUI`, `End_Fight_Label`) ont `mouse_filter = Ignore` pour laisser passer les clics vers les `Area2D` des combattants.
 
 ### Arbre de la main de jeu
 ```
@@ -192,7 +194,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
-3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer`, bases de données.
+3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données.
 4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
@@ -223,7 +225,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 2 | **Architecture : interface sous un `Node2D`** : `CombatUI` et `End_Fight_Label` sont des `Control` posés sous `FightManager` (largeur 1152 en dur) au lieu d'un `CanvasLayer`. |
 | 2 | **Bases de données** : `id` incohérents (`CardData.id` vide pour le Pistolet, `"1"` pour le Gobelin, clés de dictionnaire différentes), dictionnaires non typés (`Dictionary[String, CardData]` possible), `@export` inutile sur un autoload, pas de validation du contenu au démarrage. |
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
 | 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |

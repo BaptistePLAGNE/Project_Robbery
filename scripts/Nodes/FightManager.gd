@@ -31,8 +31,8 @@ const END_FIGHT_DELAY: float = 1.0
 @onready var character_spawn_points: Node2D = $Character_SpawnPoints
 @onready var enemy_container: Node2D = $Enemy_Container
 @onready var character_container: Node2D = $Character_Container
-@onready var end_fight_label: Label = $End_Fight_Label
-@onready var combat_ui: CombatUI = $CombatUI
+@onready var end_fight_label: Label = $UI/End_Fight_Label
+@onready var combat_ui: CombatUI = $UI/CombatUI
 @onready var selection: PlayerSelection = $PlayerSelection
 
 var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
