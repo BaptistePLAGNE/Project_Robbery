@@ -1,0 +1,9 @@
+# Configuration de gdlint (gdtoolkit 4.5). Seules les valeurs qui diffèrent
+# des réglages par défaut sont listées ; voir `gdlint --dump-default-config`.
+# Lancement depuis la racine du projet : gdlint .
+
+# addons/ contient du code tiers (GUT) : on ne le vérifie pas.
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  addons: null

@@ -6,25 +6,29 @@
 class_name CardPile
 extends Control
 
-@export var pile_name: String = "Pile"
-@export var card_size: Vector2 = Vector2(90, 127)
-# Décalage entre deux couches successives (vers le bas à droite).
-@export var layer_offset: Vector2 = Vector2(2, 2)
-# Nombre maximal de couches dessinées, quel que soit le nombre de cartes.
-@export var max_layers: int = 6
-@export var back_color: Color = Color(0.45, 0.1, 0.1)
-@export var border_color: Color = Color(0.9, 0.8, 0.5)
-
 # Placement du label sous la pile, et style des couches.
 const LABEL_GAP: float = 4.0
 const LABEL_HEIGHT: float = 20.0
 const BORDER_WIDTH: int = 2
 const CORNER_RADIUS: int = 6
+
 # Opacité du contour d'une pile vide.
 const EMPTY_BORDER_ALPHA: float = 0.4
 
+@export var pile_name: String = "Pile"
+@export var card_size: Vector2 = Vector2(90, 127)
+
+# Décalage entre deux couches successives (vers le bas à droite).
+@export var layer_offset: Vector2 = Vector2(2, 2)
+
+# Nombre maximal de couches dessinées, quel que soit le nombre de cartes.
+@export var max_layers: int = 6
+@export var back_color: Color = Color(0.45, 0.1, 0.1)
+@export var border_color: Color = Color(0.9, 0.8, 0.5)
+
 var _layers_root: Control
 var _count_label: Label
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,6 +43,7 @@ func _ready() -> void:
 	add_child(_count_label)
 
 	set_count(0)
+
 
 # Met à jour l'affichage pour une pile de `count` cartes.
 func set_count(count: int) -> void:
@@ -55,6 +60,7 @@ func set_count(count: int) -> void:
 			_layers_root.add_child(_make_layer(layer_offset * i, false))
 
 	_count_label.set_text("%s : %d" % [pile_name, count])
+
 
 func _make_layer(offset: Vector2, empty: bool) -> Panel:
 	var style := StyleBoxFlat.new()

@@ -21,6 +21,7 @@ enum Recipient { DEFAULT, TARGET, CASTER, MOBILIZED }
 @export var value: int = 0
 @export var icon: Texture2D
 
+
 # Applique l'effet à chaque destinataire encore en vie (une cible tuée par
 # un effet précédent de la même carte est ignorée).
 func execute(caster: Combatant, mobilized: Array[Combatant], targets: Array[Combatant]) -> void:
@@ -28,13 +29,17 @@ func execute(caster: Combatant, mobilized: Array[Combatant], targets: Array[Comb
 		if receiver.is_alive:
 			apply(caster, receiver)
 
+
 # Destinataire effectif (DEFAULT remplacé par le défaut de la sous-classe).
 func get_recipient() -> Recipient:
 	if recipient == Recipient.DEFAULT:
 		return _default_recipient()
 	return recipient
 
-func get_receivers(caster: Combatant, mobilized: Array[Combatant], targets: Array[Combatant]) -> Array[Combatant]:
+
+func get_receivers(
+	caster: Combatant, mobilized: Array[Combatant], targets: Array[Combatant]
+) -> Array[Combatant]:
 	var receivers: Array[Combatant] = []
 	# Copies : un effet ne modifie jamais les listes de l'appelant.
 	match get_recipient():
@@ -46,13 +51,17 @@ func get_receivers(caster: Combatant, mobilized: Array[Combatant], targets: Arra
 			receivers.assign(mobilized)
 	return receivers
 
+
 # --- À redéfinir dans les sous-classes ---
+
 
 func _default_recipient() -> Recipient:
 	return Recipient.TARGET
 
+
 func apply(_source: Combatant, _receiver: Combatant) -> void:
 	push_error("Effect.apply() non redéfini dans %s" % resource_path)
+
 
 # Texte court de l'intention ennemie (ex. « Attaque 10 »). source = celui
 # qui jouera l'effet (ses modificateurs sont pris en compte).

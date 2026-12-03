@@ -22,6 +22,7 @@ const ENCOUNTER_GROUPS: Dictionary[String, Array] = {
 
 var enemies: Dictionary[String, EnemyData] = {}
 
+
 func _ready() -> void:
 	for enemy in ENEMY_LIST:
 		if enemy.id.is_empty():
@@ -31,6 +32,7 @@ func _ready() -> void:
 		else:
 			enemies[enemy.id] = enemy
 	_validate()
+
 
 # Renvoie les EnemyData d'une rencontre.
 func get_encounter(group_id: String) -> Array[EnemyData]:
@@ -42,8 +44,11 @@ func get_encounter(group_id: String) -> Array[EnemyData]:
 		if enemies.has(enemy_id):
 			result.append(enemies[enemy_id])
 		else:
-			push_error("EnemyDatabase : ennemi inconnu '%s' dans la rencontre '%s'" % [enemy_id, group_id])
+			push_error(
+				"EnemyDatabase : ennemi inconnu '%s' dans la rencontre '%s'" % [enemy_id, group_id]
+			)
 	return result
+
 
 # Vérifie le contenu : PV positifs, au moins une action non vide,
 # rencontres non vides, de taille autorisée, sans ennemi inconnu.
@@ -58,7 +63,17 @@ func _validate() -> void:
 	for group_id: String in ENCOUNTER_GROUPS:
 		var group: Array = ENCOUNTER_GROUPS[group_id]
 		if group.is_empty() or group.size() > MAX_ENEMIES_PER_ENCOUNTER:
-			push_error("EnemyDatabase : la rencontre '%s' a %d ennemis (1 à %d)" % [group_id, group.size(), MAX_ENEMIES_PER_ENCOUNTER])
+			push_error(
+				(
+					"EnemyDatabase : la rencontre '%s' a %d ennemis (1 à %d)"
+					% [group_id, group.size(), MAX_ENEMIES_PER_ENCOUNTER]
+				)
+			)
 		for enemy_id: String in group:
 			if not enemies.has(enemy_id):
-				push_error("EnemyDatabase : ennemi inconnu '%s' dans la rencontre '%s'" % [enemy_id, group_id])
+				push_error(
+					(
+						"EnemyDatabase : ennemi inconnu '%s' dans la rencontre '%s'"
+						% [enemy_id, group_id]
+					)
+				)
