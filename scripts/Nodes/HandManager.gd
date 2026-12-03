@@ -59,12 +59,12 @@ func _on_child_exiting_tree(_node: Node) -> void:
 	_set_Separation.call_deferred()
 
 
-func _set_Separation():
+func _set_Separation() -> void:
 	var nb_cards: int = get_child_count()
 	
-	var over_lenght: int = nb_cards * _get_card_width() - (get_viewport_rect().size.x / 1.5)
+	var over_lenght: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x / 1.5)
 	if over_lenght > 0:
-		add_theme_constant_override("separation",-over_lenght/nb_cards)
+		add_theme_constant_override("separation", -over_lenght / nb_cards)
 	else:
 		add_theme_constant_override("separation",4)
 

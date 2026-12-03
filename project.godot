@@ -23,6 +23,10 @@ EventBus="*uid://wfn5k2oerjig"
 CharacterDatabase="*res://scripts/Autoload/CharacterDatabase.gd"
 Rng="*res://scripts/Autoload/Rng.gd"
 
+[debug]
+
+gdscript/warnings/untyped_declaration=1
+
 [display]
 
 window/stretch/mode="viewport"

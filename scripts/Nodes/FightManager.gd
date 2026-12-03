@@ -97,7 +97,7 @@ func _get_alive_enemies() -> Array[Enemy]:
 	return alive
 
 func _count_available_characters() -> int:
-	return _get_alive_characters().filter(func(c: Character): return c.available).size()
+	return _get_alive_characters().filter(func(c: Character) -> bool: return c.available).size()
 
 # --- Interface ---
 

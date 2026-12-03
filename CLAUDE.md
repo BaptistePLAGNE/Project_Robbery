@@ -166,7 +166,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 
 - Langue : commentaires et messages de commit **en français** ; identifiants de code en anglais.
 - Nommage : `class_name` en PascalCase ; fonctions/variables en `snake_case` (quelques exceptions historiques : `Description`, `_set_Separation`).
-- Typage statique GDScript privilégié (`var x: int`, `-> void`, `Array[CardData]`).
+- **Typage statique obligatoire** (`var x: int`, `-> void`, `Array[CardData]`, `Dictionary[String, CardData]`, variables de boucle sur un tableau non typé, retour des lambdas) : l'avertissement `untyped_declaration` est activé dans `project.godot` (section `[debug]`), l'éditeur signale tout oubli.
 - Nœuds référencés par `@onready var ... = $Chemin` ; les signaux d'éditeur sont connectés dans les `.tscn` (`_on_<node>_<signal>`).
 - Communication : « appeler vers le bas, signaler vers le haut » (un parent appelle les méthodes de ses enfants, un enfant émet des signaux que son parent écoute) ; **`EventBus`** seulement pour les événements d'entrée émis loin de celui qui les traite. Jamais de signal utilisé comme un ordre.
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
@@ -197,7 +197,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
 3. **Architecture** (branche `refactor/architecture`, **fait**, PR à valider) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
 4. **Conventions et outillage**, en trois PR :
-   - **Conventions dans le code** (branche `chore/conventions`, en cours) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements, nombres magiques, noms de variables et de nœuds.
+   - **Conventions dans le code** (branche `chore/conventions`, en cours) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques, noms de variables et de nœuds.
    - **Outillage** : tests automatisés avec **GUT** (choisi), `gdlint` / `gdformat`, CI GitHub Actions.
    - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
@@ -231,7 +231,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions. |
 | 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
-| 1 | **Typage incomplet** (variables non typées restantes, ex. `CardUI.tween`…) et avertissements GDScript non activés dans les réglages du projet. |
 | 1 | **Nombres magiques** : ratio 1,5 et séparation 4 de `_set_Separation()`, tailles et positions des nœuds d'intention créés par code. → constantes ou `@export`. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |

@@ -34,7 +34,7 @@ func _ready() -> void:
 
 # Met à jour l'affichage pour une pile de `count` cartes.
 func set_count(count: int) -> void:
-	for layer in _layers_root.get_children():
+	for layer: Node in _layers_root.get_children():
 		layer.queue_free()
 
 	if count <= 0:

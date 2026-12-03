@@ -50,10 +50,10 @@ func get_team(team_id: String) -> Array[CharacterData]:
 # Vérifie le contenu : PV positifs, équipes de 1 à MAX_TEAM_SIZE
 # personnages connus, sans doublon.
 func _validate() -> void:
-	for character in characters.values():
+	for character: CharacterData in characters.values():
 		if character.max_hp < 1:
 			push_error("CharacterDatabase : '%s' a %d PV max" % [character.id, character.max_hp])
-	for team_id in TEAMS:
+	for team_id: String in TEAMS:
 		var team: Array = TEAMS[team_id]
 		if team.is_empty() or team.size() > MAX_TEAM_SIZE:
 			push_error("CharacterDatabase : l'équipe '%s' a %d personnages (1 à %d)" % [team_id, team.size(), MAX_TEAM_SIZE])

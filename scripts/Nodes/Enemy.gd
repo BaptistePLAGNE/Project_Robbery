@@ -17,7 +17,7 @@ func _ready() -> void:
 	super()
 	_create_intent_nodes()
 	# Les dégâts annoncés incluent le modificateur d'attaque.
-	attack_modifier_changed.connect(func(_value: int): _update_intent_ui())
+	attack_modifier_changed.connect(func(_value: int) -> void: _update_intent_ui())
 
 func _create_intent_nodes() -> void:
 	intent_icon = Sprite2D.new()
