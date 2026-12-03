@@ -11,6 +11,7 @@ metadata/_custom_type_script = "uid://bxgmua7dui58h"
 
 [resource]
 script = ExtResource("1_bnopq")
+id = "pistol"
 name = "Pistol"
 Description = "Pew pew"
 effects = Array[ExtResource("2_effect")]([SubResource("Resource_rfoa3")])

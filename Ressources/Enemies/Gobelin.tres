@@ -11,7 +11,7 @@ metadata/_custom_type_script = "uid://bxgmua7dui58h"
 
 [resource]
 script = ExtResource("1_twsvs")
-id = "1"
+id = "goblin"
 name = "Gobelin"
 max_hp = 30
 possible_actions = Array[ExtResource("2_effect")]([SubResource("Resource_vm6v7")])
