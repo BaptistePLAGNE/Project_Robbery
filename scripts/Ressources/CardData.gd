@@ -15,11 +15,13 @@ enum TargetType { ENEMY, ALL_ENEMIES, SELF }
 @export var cost_value: int = 1
 @export var target_type: TargetType = TargetType.ENEMY
 @export var texture: Texture2D
-@export var base_actions: Array[CardActionData] = []
+# Effets appliqués dans l'ordre ; chacun choisit son destinataire
+# (cible de la carte, lanceur ou personnages mobilisés).
+@export var effects: Array[Effect] = []
 
-# Valeur affichée sur la carte : celle de sa première action (0 si aucune).
-# Calculée à partir des actions pour ne jamais diverger de l'effet réel.
+# Valeur affichée sur la carte : celle de son premier effet (0 si aucun).
+# Calculée à partir des effets pour ne jamais diverger de l'effet réel.
 func get_display_value() -> int:
-	if base_actions.is_empty():
+	if effects.is_empty():
 		return 0
-	return base_actions[0].base_value
+	return effects[0].value

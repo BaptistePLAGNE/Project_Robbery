@@ -155,15 +155,11 @@ func _on_gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				EventBus.card_pressed.emit(self)
 
-# targets : les cibles choisies selon data.target_type (au moins une).
-# Les actions sur la cible sont appliquées à chaque cible ; celles sur le
-# lanceur (bouclier, buff) une seule fois.
-func execute_card(caster: Combatant, targets: Array[Combatant]) -> void:
-	for action in data.base_actions:
-		if action.affects_target():
-			for target in targets:
-				action.execute(caster, target)
-		else:
-			action.execute(caster, targets[0])
+# caster : premier personnage sélectionné ; mobilized : tous les personnages
+# mobilisés ; targets : les cibles choisies selon data.target_type. Chaque
+# effet choisit lui-même ses destinataires parmi eux.
+func execute_card(caster: Combatant, mobilized: Array[Combatant], targets: Array[Combatant]) -> void:
+	for effect in data.effects:
+		effect.execute(caster, mobilized, targets)
 	EventBus.card_played.emit(data)
 	queue_free()

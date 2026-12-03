@@ -1,7 +1,7 @@
 # Combatant.gd
 # Classe de base commune aux personnages (Character) et aux ennemis (Enemy) :
 # PV, bouclier, modificateur d'attaque et mort. C'est le « contrat » attendu
-# par ActionData.execute() (take_damage, defend, apply_buff, apply_debuff,
+# par les effets (Effect.apply() : take_damage, defend, apply_buff, apply_debuff,
 # attack_modifier).
 #
 # La logique ne touche pas à l'affichage : elle émet des signaux, écoutés par

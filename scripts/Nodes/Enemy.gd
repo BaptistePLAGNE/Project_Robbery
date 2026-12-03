@@ -4,7 +4,7 @@ class_name Enemy extends Combatant
 
 var data: EnemyData
 
-var current_action : EnemyActionData = null
+var current_action: Effect = null
 # Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
 var turn_count: int = 0
 
@@ -57,26 +57,16 @@ func _update_intent_ui() -> void:
 	intent_icon.texture = current_action.icon
 	intent_icon.visible = current_action.icon != null
 
-	var value: int = current_action.base_value
-	match current_action.action_type:
-		ActionData.ActionType.ATTACK:
-			# Mêmes dégâts que ceux calculés par ActionData.execute().
-			intent_label.set_text("Attaque %d" % max(0, value + attack_modifier))
-		ActionData.ActionType.DEFEND:
-			intent_label.set_text("Défense %d" % value)
-		ActionData.ActionType.BUFF:
-			intent_label.set_text("Buff +%d" % value)
-		ActionData.ActionType.DEBUFF:
-			intent_label.set_text("Débuff -%d" % value)
-		_:
-			intent_label.set_text("?")
+	# Chaque effet décrit son intention (dégâts modificateur compris).
+	intent_label.set_text(current_action.describe(self))
 
 func execute_turn(target: Combatant) -> void:
 	# Début du tour de l'ennemi : son bouclier disparaît avant qu'il n'agisse
 	# (même règle que les personnages au début du tour du joueur).
 	reset_shield()
 	if current_action:
-		current_action.execute(self, target)
+		# Pour un ennemi, lanceur = mobilisés = lui-même.
+		current_action.execute(self, [self], [target])
 	plan_next_turn()
 
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:

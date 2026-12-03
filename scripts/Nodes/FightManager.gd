@@ -217,7 +217,9 @@ func _play_selected_card(targets: Array[Combatant]) -> void:
 		_character.set_available(false)
 	EventBus.character_pressed.emit(null)
 	_update_energy()
-	played_card.execute_card(caster, targets)
+	var mobilized_combatants: Array[Combatant] = []
+	mobilized_combatants.assign(mobilized)
+	played_card.execute_card(caster, mobilized_combatants, targets)
 	await get_tree().create_timer(0.1).timeout
 	_test_end_fight()
 	

@@ -1,17 +1,17 @@
 [gd_resource type="Resource" script_class="CardData" format=3 uid="uid://dy5xsg8kjs2da"]
 
 [ext_resource type="Script" uid="uid://d2laipi4b1y18" path="res://scripts/Ressources/CardData.gd" id="1_bnopq"]
-[ext_resource type="Script" uid="uid://cxhv2rcy6lnc1" path="res://scripts/Ressources/CardActionData.gd" id="1_ih42g"]
+[ext_resource type="Script" uid="uid://jod0setnbs27" path="res://scripts/Ressources/Effects/Effect.gd" id="2_effect"]
+[ext_resource type="Script" uid="uid://bxgmua7dui58h" path="res://scripts/Ressources/Effects/DamageEffect.gd" id="3_damage"]
 
 [sub_resource type="Resource" id="Resource_rfoa3"]
-script = ExtResource("1_ih42g")
-id = "1"
-base_value = 15
-metadata/_custom_type_script = "uid://cxhv2rcy6lnc1"
+script = ExtResource("3_damage")
+value = 15
+metadata/_custom_type_script = "uid://bxgmua7dui58h"
 
 [resource]
 script = ExtResource("1_bnopq")
 name = "Pistol"
 Description = "Pew pew"
-base_actions = Array[ExtResource("1_ih42g")]([SubResource("Resource_rfoa3")])
+effects = Array[ExtResource("2_effect")]([SubResource("Resource_rfoa3")])
 metadata/_custom_type_script = "uid://d2laipi4b1y18"
