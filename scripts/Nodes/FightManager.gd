@@ -32,7 +32,7 @@ const END_FIGHT_DELAY: float = 1.0
 @onready var enemy_container: Node2D = $Enemy_Container
 @onready var character_container: Node2D = $Character_Container
 @onready var end_fight_label: Label = $End_Fight_Label
-@onready var combat_ui: Control = $CombatUI
+@onready var combat_ui: CombatUI = $CombatUI
 @onready var selection: PlayerSelection = $PlayerSelection
 
 var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
@@ -46,11 +46,11 @@ func _ready() -> void:
 	EventBus.enemy_pressed.connect(_on_enemy_pressed)
 	EventBus.end_turn_pressed.connect(_on_end_turn_pressed)
 	selection.changed.connect(_update_selection_hint)
-	selection.card_changed.connect(func(card: Card): EventBus.card_selected.emit(card))
+	selection.card_changed.connect(combat_ui.hand.show_selected)
 
 	_spawn_enemies(encounter_id)
 	_spawn_team(team_id)
-	combat_ui.HandManager.setup_deck(deck_id)
+	combat_ui.hand.setup_deck(deck_id)
 	_refill_hand()
 
 	_update_energy()
@@ -116,12 +116,9 @@ func _on_card_pressed(card: Card) -> void:
 		return
 	selection.toggle_card(card)
 
-# null = vider la sélection de personnages ; sinon, ajoute ou retire le
-# personnage (plusieurs personnages peuvent être mobilisés pour une carte).
+# Ajoute ou retire le personnage de la sélection (plusieurs personnages
+# peuvent être mobilisés pour une carte).
 func _on_character_pressed(character: Character) -> void:
-	if character == null:
-		selection.clear_characters()
-		return
 	if state != CombatState.PLAYER_TURN:
 		return
 	# Carte « soi-même » : cliquer sur le lanceur la joue.
@@ -153,13 +150,14 @@ func _play_selected_card(targets: Array[Combatant]) -> void:
 	var caster: Character = selection.get_caster()
 	var mobilized: Array[Combatant] = []
 	mobilized.assign(selection.characters)
-	# La sélection est vidée AVANT de jouer : la carte jouée va être
-	# détruite, elle ne doit plus jamais être référencée.
-	selection.clear()
 	for character: Character in mobilized:
 		character.set_available(false)
-	_update_energy()
+	# La carte jouée est détruite en fin d'image (queue_free) et marquée
+	# is_played : vider la sélection ensuite ne la fait pas revenir dans la
+	# main. Plus aucune référence n'est gardée sur elle.
 	played_card.execute_card(caster, mobilized, targets)
+	selection.clear()
+	_update_energy()
 	_test_end_fight()
 
 func _on_end_turn_pressed() -> void:
@@ -201,9 +199,9 @@ func _start_player_turn() -> void:
 
 # Complète la main jusqu'à HAND_SIZE (moins si pioche et défausse sont vides).
 func _refill_hand() -> void:
-	var cards_to_draw: int = HAND_SIZE - combat_ui.HandManager.get_child_count()
+	var cards_to_draw: int = HAND_SIZE - combat_ui.hand.get_child_count()
 	for i in range(cards_to_draw):
-		if not combat_ui.HandManager.draw_card():
+		if not combat_ui.hand.draw_card():
 			break
 
 # --- États et fin de combat ---

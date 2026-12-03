@@ -1,14 +1,17 @@
 # EventBus.gd
+# Bus de signaux global, réservé aux ÉVÉNEMENTS d'entrée du joueur, émis
+# par des nœuds éloignés de celui qui les traite (cartes dans la main,
+# combattants, bouton) et écoutés par FightManager.
+#
+# Règles :
+# - un signal décrit ce qui s'est passé (« carte cliquée »), jamais un
+#   ordre (« désélectionne ») : pour agir sur un nœud, on l'appelle ;
+# - « appeler vers le bas, signaler vers le haut » : un parent appelle les
+#   méthodes de ses enfants, un enfant émet ses propres signaux, que son
+#   parent écoute. L'EventBus ne sert que quand ce chemin serait trop long.
 extends Node
 
 signal card_pressed(card: Card)
-signal card_selected(card : Card)
-# Émis quand une carte est jouée, juste avant sa destruction (→ défausse).
-signal card_played(card_data: CardData)
-# Émis par HandManager quand la taille de la pioche ou de la défausse change.
-signal piles_changed(draw_count: int, discard_count: int)
-
-signal hand_update()
 
 signal character_pressed(character: Character)
 

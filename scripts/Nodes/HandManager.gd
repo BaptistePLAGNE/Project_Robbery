@@ -1,4 +1,8 @@
-extends Control
+class_name HandManager
+extends HBoxContainer
+
+# Émis quand la taille de la pioche ou de la défausse change.
+signal piles_changed(draw_count: int, discard_count: int)
 
 @onready var hand: HBoxContainer = $"."
 @onready var card_scene: PackedScene = preload("res://scenes/CardUI.tscn")
@@ -11,7 +15,6 @@ var draw_pile: Array[CardData] = []
 var discard_pile: Array[CardData] = []
 
 func _ready() -> void:
-	EventBus.card_played.connect(_on_card_played)
 	# Recalcule l'espacement chaque fois qu'une carte quitte la main
 	# (carte jouée et détruite par queue_free(), ou _remove_card()).
 	child_exiting_tree.connect(_on_child_exiting_tree)
@@ -36,6 +39,7 @@ func draw_card() -> bool:
 
 	var new_card: Card = card_scene.instantiate()
 	hand.add_child(new_card)
+	new_card.played.connect(_on_card_played)
 	new_card.init_card(draw_pile.pop_back())
 	new_card.visible = true
 	_set_Separation()
@@ -48,7 +52,7 @@ func _on_card_played(card_data: CardData) -> void:
 	_emit_piles_changed()
 
 func _emit_piles_changed() -> void:
-	EventBus.piles_changed.emit(draw_pile.size(), discard_pile.size())
+	piles_changed.emit(draw_pile.size(), discard_pile.size())
 
 
 func _remove_card(card: Card):
@@ -82,5 +86,13 @@ func _get_card_width() -> float:
 	return _card_width
 
 
+# Carte à mettre en avant (null = aucune) : chaque carte de la main sait
+# si elle est la carte sélectionnée et s'anime en conséquence.
+func show_selected(selected_card: Card) -> void:
+	for card: Card in get_children():
+		card.set_selected(card == selected_card)
+
+# À chaque rangement, chaque carte mémorise sa nouvelle position de repos.
 func _on_sort_children() -> void:
-	EventBus.hand_update.emit()
+	for card: Card in get_children():
+		card.on_hand_sorted()

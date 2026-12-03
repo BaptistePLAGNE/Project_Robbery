@@ -1,7 +1,8 @@
+class_name CombatUI
 extends Control
 @onready var node_2d: Control = $"."
 @onready var card_scene: PackedScene = preload("res://scenes/CardUI.tscn")
-@onready var HandManager: Control = $HandManager
+@onready var hand: HandManager = $HandManager
 @onready var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
 @onready var end_turn_button: Button = $EndTurnButton
 @onready var energy_label: Label = $EnergyLabel
@@ -10,7 +11,7 @@ extends Control
 @onready var selection_hint: Label = $SelectionHint
 
 func _ready() -> void:
-	EventBus.piles_changed.connect(_on_piles_changed)
+	hand.piles_changed.connect(_on_piles_changed)
 
 func _on_piles_changed(draw_count: int, discard_count: int) -> void:
 	draw_pile.set_count(draw_count)
@@ -32,4 +33,3 @@ func set_end_turn_enabled(enabled: bool) -> void:
 
 func _on_end_turn_button_pressed() -> void:
 	EventBus.end_turn_pressed.emit()
-	EventBus.card_selected.emit(null)
