@@ -1,0 +1,57 @@
+# CI : à chaque push et à chaque pull request vers main, vérifie le style
+# (gdtoolkit) et lance les tests GUT avec Godot 4.6.2 en mode headless.
+# Une pull request dont un job échoue s'affiche en rouge sur GitHub.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Un nouveau push sur la même branche annule l'exécution précédente.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.6.2"
+  GDTOOLKIT_VERSION: "4.5.0"
+
+jobs:
+  style:
+    name: Style (gdlint, gdformat)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Installer gdtoolkit
+        run: pip install "gdtoolkit==${GDTOOLKIT_VERSION}"
+      - name: Mise en forme (gdformat)
+        run: gdformat --check scripts test
+      - name: Règles de style (gdlint)
+        run: gdlint .
+
+  tests:
+    name: Tests GUT
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Télécharger Godot ${{ env.GODOT_VERSION }}
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          zip="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sSfL -o "$zip" "$base/$zip"
+          curl -sSfL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          # Vérifie l'empreinte publiée par les développeurs de Godot.
+          grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          rm "$zip" SHA512-SUMS.txt
+      - name: Importer le projet
+        # Génère le cache .godot/ (classes globales, ressources importées),
+        # absent du dépôt : sans lui, les class_name ne sont pas trouvés.
+        run: ./godot --headless --path . --import
+      - name: Lancer les tests
+        run: ./godot --headless --path . -s addons/gut/gut_cmdln.gd

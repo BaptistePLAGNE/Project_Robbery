@@ -23,13 +23,16 @@ var card: Card = null
 var characters: Array[Character] = []
 var _pins: Dictionary[Character, Sprite2D] = {}
 
+
 func _ready() -> void:
 	if pin_template:
 		pin_template.visible = false
 
+
 # Sélectionne la carte, ou la désélectionne si c'était déjà elle.
 func toggle_card(new_card: Card) -> void:
 	set_card(null if new_card == card else new_card)
+
 
 func set_card(new_card: Card) -> void:
 	if new_card == card:
@@ -37,6 +40,7 @@ func set_card(new_card: Card) -> void:
 	card = new_card
 	card_changed.emit(card)
 	changed.emit()
+
 
 # Ajoute le personnage à la sélection, ou l'en retire s'il y était déjà.
 func toggle_character(character: Character) -> void:
@@ -53,6 +57,7 @@ func toggle_character(character: Character) -> void:
 		_pins[character] = pin
 	changed.emit()
 
+
 func clear_characters() -> void:
 	for pin: Sprite2D in _pins.values():
 		pin.queue_free()
@@ -60,14 +65,17 @@ func clear_characters() -> void:
 	characters.clear()
 	changed.emit()
 
+
 # Vide toute la sélection (carte et personnages).
 func clear() -> void:
 	set_card(null)
 	clear_characters()
 
+
 # Lanceur = premier personnage sélectionné (null si aucun).
 func get_caster() -> Character:
 	return characters[0] if not characters.is_empty() else null
+
 
 # Jouable si exactement cost_value personnages disponibles et vivants sont
 # sélectionnés.
@@ -79,11 +87,16 @@ func is_card_playable() -> bool:
 			return false
 	return true
 
+
 # Carte « soi-même » prête : cliquer sur le lanceur la joue au lieu de le
 # désélectionner.
 func is_self_play_click(character: Character) -> bool:
-	return is_card_playable() and card.data.target_type == CardData.TargetType.SELF \
+	return (
+		is_card_playable()
+		and card.data.target_type == CardData.TargetType.SELF
 		and character == get_caster()
+	)
+
 
 # Message d'aide (vide = rien à signaler). available = personnages vivants
 # encore disponibles ce tour.
@@ -93,11 +106,20 @@ func get_hint(available: int) -> String:
 	var cost: int = card.data.cost_value
 	var selected: int = characters.size()
 	if available < cost:
-		return "Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))" % [card.data.name, cost, available]
+		return (
+			"Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))"
+			% [card.data.name, cost, available]
+		)
 	if selected < cost:
-		return "Sélectionnez encore %d personnage(s) pour jouer « %s »" % [cost - selected, card.data.name]
+		return (
+			"Sélectionnez encore %d personnage(s) pour jouer « %s »"
+			% [cost - selected, card.data.name]
+		)
 	if selected > cost:
-		return "Trop de personnages : retirez-en %d pour jouer « %s »" % [selected - cost, card.data.name]
+		return (
+			"Trop de personnages : retirez-en %d pour jouer « %s »"
+			% [selected - cost, card.data.name]
+		)
 	if card.data.target_type == CardData.TargetType.SELF:
 		return "Cliquez sur %s pour jouer « %s »" % [get_caster().data.name, card.data.name]
 	return ""

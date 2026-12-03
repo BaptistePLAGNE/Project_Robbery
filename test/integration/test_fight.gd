@@ -1,0 +1,103 @@
+# Tests d'intégration : un combat complet (FightManager.tscn) piloté par les
+# signaux d'entrée de l'EventBus, comme le feraient les clics du joueur.
+# Rencontre « act1_easy_1 » : un gobelin (30 PV, attaque 10) ; deck de
+# pistolets (15 dégâts, coût 1) ; équipe de 3 personnages.
+extends GutTest
+
+const FIGHT_SCENE: PackedScene = preload("res://scenes/FightManager.tscn")
+const SEED: int = 1234
+
+var fight: FightManager
+var results: Array = []
+
+
+func before_each() -> void:
+	Rng.start_run(SEED)
+	results.clear()
+	fight = FIGHT_SCENE.instantiate()
+	# Sans écouteur, la fin du combat fermerait le jeu (et donc les tests).
+	fight.fight_end.connect(func(result: FightManager.CombatState) -> void: results.append(result))
+	add_child_autofree(fight)
+
+
+func _hand() -> HandManager:
+	return fight.combat_ui.hand
+
+
+func _first_card() -> Card:
+	return _hand().get_child(0)
+
+
+func _goblin() -> Enemy:
+	return fight._get_alive_enemies()[0]
+
+
+# Joue la première carte de la main avec ce personnage sur le gobelin.
+func _play_pistol(character: Character) -> void:
+	EventBus.card_pressed.emit(_first_card())
+	EventBus.character_pressed.emit(character)
+	EventBus.enemy_pressed.emit(_goblin())
+	await wait_process_frames(1)
+
+
+func test_debut_de_combat() -> void:
+	assert_eq(fight.state, FightManager.CombatState.PLAYER_TURN)
+	assert_eq(_hand().get_child_count(), FightManager.HAND_SIZE)
+	assert_eq(_hand().draw_pile.size(), 10 - FightManager.HAND_SIZE)
+	assert_eq(fight._get_alive_characters().size(), 3)
+	assert_eq(fight._get_alive_enemies().size(), 1)
+
+
+func test_jouer_une_carte() -> void:
+	var character: Character = fight._get_alive_characters()[0]
+	await _play_pistol(character)
+	assert_eq(_goblin().current_hp, 15)
+	assert_false(character.available, "le personnage mobilisé est grisé")
+	assert_eq(_hand().get_child_count(), FightManager.HAND_SIZE - 1)
+	assert_eq(_hand().discard_pile.size(), 1)
+	assert_null(fight.selection.card, "sélection vidée")
+
+
+func test_carte_sans_personnage_ne_se_joue_pas() -> void:
+	EventBus.card_pressed.emit(_first_card())
+	EventBus.enemy_pressed.emit(_goblin())
+	await wait_process_frames(1)
+	assert_eq(_goblin().current_hp, _goblin().max_hp)
+
+
+func test_tour_ennemi_puis_retour_au_joueur() -> void:
+	var team: Array[Character] = fight._get_alive_characters()
+	await _play_pistol(team[0])
+	EventBus.end_turn_pressed.emit()
+	assert_eq(fight.state, FightManager.CombatState.ENEMY_TURN)
+	# Un second clic pendant le tour ennemi est ignoré.
+	EventBus.end_turn_pressed.emit()
+	await wait_seconds(FightManager.ENEMY_ACTION_DELAY + 0.2)
+	assert_eq(fight.state, FightManager.CombatState.PLAYER_TURN)
+	var lost_hp: int = 0
+	for character in team:
+		lost_hp += character.max_hp - character.current_hp
+		assert_true(character.available, "personnages réactivés")
+	assert_eq(lost_hp, 10, "le gobelin a frappé une fois")
+	assert_eq(_hand().get_child_count(), FightManager.HAND_SIZE, "main complétée")
+
+
+func test_victoire() -> void:
+	var team: Array[Character] = fight._get_alive_characters()
+	await _play_pistol(team[0])
+	await _play_pistol(team[1])
+	assert_eq(fight.state, FightManager.CombatState.VICTORY)
+	await wait_seconds(FightManager.END_FIGHT_DELAY + 0.2)
+	assert_eq(results, [FightManager.CombatState.VICTORY])
+
+
+func test_defaite_et_etat_terminal() -> void:
+	for character in fight._get_alive_characters():
+		character.take_damage(character.max_hp)
+	assert_true(fight._test_end_fight())
+	assert_eq(fight.state, FightManager.CombatState.DEFEAT)
+	# Plus aucune transition depuis un état terminal.
+	fight._set_state(FightManager.CombatState.PLAYER_TURN)
+	assert_eq(fight.state, FightManager.CombatState.DEFEAT)
+	await wait_seconds(FightManager.END_FIGHT_DELAY + 0.2)
+	assert_eq(results, [FightManager.CombatState.DEFEAT])

@@ -10,6 +10,7 @@ extends Resource
 # (la cible d'un effet TARGET est un personnage vivant tiré au hasard).
 @export var possible_actions: Array[Effect] = []
 
+
 # Actions jouées en boucle : tour 0 → première action, tour 1 → deuxième…
 func get_next_action(turn_number: int) -> Effect:
 	if possible_actions.is_empty():

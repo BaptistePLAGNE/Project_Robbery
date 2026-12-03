@@ -29,7 +29,9 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 - **Godot 4.6**, renderer Forward Plus, physique Jolt, driver D3D12 sous Windows.
 - **GDScript** uniquement (pas de C#/.NET).
 - **Affichage** (`project.godot`) : résolution de base **1152×648**, `stretch/mode = viewport`, `stretch/aspect = keep` (bandes noires si l'écran n'est pas en 16:9) : la résolution et `keep` sont les valeurs par défaut de Godot 4, l'éditeur ne les écrit donc pas dans `project.godot` (seuls `stretch/mode` et le filtre y figurent) ; filtre de texture par défaut **Nearest** (pixel art net). Les positions des scènes sont pensées pour 1152×648.
-- Pas de tests automatisés, pas de CI, pas d'addons.
+- **Tests automatisés avec GUT 9.6.1** (addon `addons/gut/`, versionné ; la 9.7 vise Godot 4.7). Plugin activé dans `project.godot` (panneau GUT en bas de l'éditeur). Configuration : `.gutconfig.json` (dossier `res://test/`, sous-dossiers inclus, préfixe `test_`). Voir « Tests » ci-dessous.
+- **Style vérifié par gdtoolkit 4.5** (`gdlint` et `gdformat`, outils Python installés avec `pip install --user gdtoolkit==4.5.0`). Configuration de `gdlint` : `gdlintrc` (seulement ce qui diffère des défauts : `addons/` exclu). Voir « Conventions ».
+- **CI GitHub Actions** (`.github/workflows/ci.yml`), à chaque pull request et à chaque push sur `main` : job **Style** (`gdformat --check scripts test`, `gdlint .`) et job **Tests GUT** (Godot 4.6.2 Linux téléchargé depuis `godotengine/godot-builds`, empreinte SHA-512 vérifiée, `--import` puis les tests). Versions fixées en haut du fichier (`GODOT_VERSION`, `GDTOOLKIT_VERSION`) : les changer en même temps que la version locale. La CI tourne sous **Linux, sensible à la casse** : un chemin `res://` dont les majuscules diffèrent du vrai fichier marche sous Windows mais échoue en CI.
 - Lancement : ouvrir `project.godot` dans l'éditeur Godot 4.6 et lancer (F5). Scène principale : `scenes/FightManager.tscn`.
   En ligne de commande (si Godot est installé) : `godot --path . ` ou vérification de parsing : `godot --headless --path . --quit`.
 
@@ -45,7 +47,22 @@ Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
 Ressources/Enemies/      Instances .tres d'ennemis (ex. Gobelin.tres)
 Ressources/Characters/   Instances .tres de personnages jouables (Brain, Muscle, Driver)
 sprite/                  Assets graphiques (pack craftpix « desert enemy » + UI)
+addons/gut/              Addon GUT (tests), copie de la version officielle : ne pas modifier
+test/unit/               Tests unitaires GUT (une classe ou un autoload par fichier)
+test/integration/        Tests d'intégration GUT (combat complet, FightManager.tscn)
+.gutconfig.json          Configuration de GUT (ligne de commande et panneau de l'éditeur)
+gdlintrc                 Configuration de gdlint (addons/ exclu)
+.github/workflows/ci.yml CI GitHub Actions (style + tests GUT)
 ```
+
+## Tests
+
+- **Lancer les tests** : dans l'éditeur, panneau **GUT** (en bas) → *Run All*. En ligne de commande : `godot --headless --path . -s addons/gut/gut_cmdln.gd` (code de sortie 0 si tout passe, 1 sinon).
+- **Écrire un test** : un fichier `test_<sujet>.gd` dans `test/unit/` (une classe isolée) ou `test/integration/` (scène complète), qui `extends GutTest` ; chaque fonction `test_...()` est un test. Nœuds créés avec `add_child_autofree()` (libérés après chaque test). Les autoloads (`Rng`, bases de données, `EventBus`) sont disponibles comme en jeu.
+- **Combattants** : instancier `Character.tscn` (les labels `$HP/HPLabel` et `$ShieldLabel` sont obligatoires) puis `init_character()` avec une `CharacterData.new()`.
+- **Combat complet** (`test_fight.gd`) : instancier `FightManager.tscn` **en branchant `fight_end`** (sinon la fin du combat ferme le jeu, donc les tests), fixer la graine (`Rng.start_run()`), puis simuler les clics en émettant les signaux de l'`EventBus` ; attendre avec `wait_process_frames()` / `wait_seconds()` (délais `ENEMY_ACTION_DELAY`, `END_FIGHT_DELAY`).
+- **Erreurs attendues** : un `push_error` voulu se vérifie avec `assert_push_error("texte")`, sinon GUT le compte comme un échec.
+
 
 ## Architecture
 
@@ -173,6 +190,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
 - Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
+- **Style vérifié par les outils** : `gdformat` met en forme (indentation, espaces autour des opérateurs, **deux lignes vides entre les fonctions**, lignes de 100 caractères au plus) et `gdlint` vérifie les noms et **l'ordre des déclarations** du guide officiel : `signal`, `enum`, `const`, `@export var`, `var` publiques, `var _privées`, puis `@onready var`, puis les fonctions. Avant chaque commit, depuis la racine du projet : `gdformat scripts test` puis `gdlint .` (doit afficher « Success: no problems found ») ; `gdformat --check scripts test` vérifie sans modifier. Ne jamais lancer `gdformat` sur `addons/` (code tiers). **Sous Windows, `gdformat` réécrit les fichiers en CRLF** : `.gitattributes` les remet en LF au commit, mais la copie de travail reste en CRLF jusque-là (Git affiche un avertissement) ; pour la remettre en LF tout de suite : `git add` puis `git checkout -- <fichiers>`.
 - **Fins de ligne LF** partout, imposées par `.gitattributes` (`* text=auto eol=lf`, images et `.psd` en binaire) et `.editorconfig` : indépendant du réglage `core.autocrlf` de la machine.
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
@@ -186,20 +204,20 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
   - un tableau récapitulatif des points traités (criticité, point, **lien vers le commit** `https://github.com/BaptistePLAGNE/Project_Robbery/pull/<n>/commits/<sha>`, résumé) ;
   - une section « Choix faits, à valider » ;
   - une checklist « À vérifier dans Godot ».
-  Mettre la description à jour quand de nouveaux commits arrivent. Fusion par **merge commit** (pas de squash) pour garder les commits et leurs liens.
+  Mettre la description à jour quand de nouveaux commits arrivent. La CI doit être verte (Style et Tests GUT) avant la fusion. Fusion par **merge commit** (pas de squash) pour garder les commits et leurs liens.
 - **Fichiers `.uid`** : Godot les génère à l'ouverture du projet. Quand un script est créé hors de l'éditeur : si la session a accès à Godot (session locale), elle lance elle-même l'import (`godot --headless --path . --import`), vérifie les `.uid` générés (et les `.tres` / `.tscn` / `project.godot` éventuellement réenregistrés) et les committe dans le même commit que le script. Sinon (session cloud sans Godot), le propriétaire ouvre Godot et les committe lui-même. Godot n'écrit pas les valeurs par défaut dans les `.tres` : une ligne qui disparaît pour cette raison est normale.
 - **Changer de branche** : fermer Godot avant (`git switch`, `git pull`), sinon l'éditeur peut garder les anciennes versions en mémoire et les réenregistrer par-dessus.
-- **Tester avant de présenter** : quand Godot est disponible en ligne de commande, lancer au minimum `godot --headless --path . --quit` (erreurs de script) avant de présenter une modification, puis les tests automatisés quand ils existeront. Sous Windows, utiliser l'exécutable `Godot_v4.6.2-stable_win64_console.exe` (version 4.6.2, rangé dans le dossier `Desktop/Godot` du propriétaire), qui affiche la sortie dans le terminal. Le visuel (positions, animations) est vérifié par le propriétaire, ou par des captures d'écran faites depuis le jeu.
+- **Tester avant de présenter** : quand Godot est disponible en ligne de commande, lancer au minimum `godot --headless --path . --quit` (erreurs de script) puis les tests GUT (`godot --headless --path . -s addons/gut/gut_cmdln.gd`) et le style (`gdformat --check scripts test`, `gdlint .`) avant de présenter une modification ; ajouter ou adapter les tests concernés dans le même commit. Sous Windows, utiliser l'exécutable `Godot_v4.6.2-stable_win64_console.exe` (version 4.6.2, rangé dans le dossier `Desktop/Godot` du propriétaire), qui affiche la sortie dans le terminal. Le visuel (positions, animations) est vérifié par le propriétaire, ou par des captures d'écran faites depuis le jeu.
 
 ## Feuille de route et décisions en cours
 
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
-1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
-2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
-3. **Architecture** (branche `refactor/architecture`, **fait**, PR à valider) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
+1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) : **fait**.
+2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, fusionné) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
+3. **Architecture** (branche `refactor/architecture`, **fait**, fusionné) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
 4. **Conventions et outillage**, en trois PR :
-   - **Conventions dans le code** (branche `chore/conventions`, **fait**, PR à valider) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques (**fait**), noms de variables et de nœuds (**fait**).
-   - **Outillage** : tests automatisés avec **GUT** (choisi), `gdlint` / `gdformat`, CI GitHub Actions.
+   - **Conventions dans le code** (branche `chore/conventions`, **fait**, fusionné) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques (**fait**), noms de variables et de nœuds (**fait**).
+   - **Outillage** (branche `chore/tooling`, **fait**, PR à valider) : tests automatisés avec **GUT** (**fait** : 40 tests unitaires et d'intégration), `gdlint` / `gdformat` (**fait**), CI GitHub Actions (**fait**).
    - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
@@ -230,7 +248,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions. |
 | 1 | **Nommage des fichiers et dossiers** : casse mélangée (`character.gd` en minuscule, `FightManager.gd`, `Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`) ; convention décidée : snake_case, renommage à faire dans l'éditeur Godot. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
