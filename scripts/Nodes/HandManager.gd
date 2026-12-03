@@ -22,7 +22,7 @@ func _ready() -> void:
 # Prépare la pioche à partir d'un deck de départ, mélangée.
 func setup_deck(deck_id: String) -> void:
 	draw_pile = CardDatabase.get_deck(deck_id)
-	draw_pile.shuffle()
+	Rng.shuffle(draw_pile)
 	discard_pile.clear()
 	_emit_piles_changed()
 
@@ -35,7 +35,7 @@ func draw_card() -> bool:
 			return false
 		draw_pile.append_array(discard_pile)
 		discard_pile.clear()
-		draw_pile.shuffle()
+		Rng.shuffle(draw_pile)
 
 	var new_card: Card = card_scene.instantiate()
 	hand.add_child(new_card)

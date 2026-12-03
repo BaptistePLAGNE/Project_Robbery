@@ -39,7 +39,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader Character.gdshader)
 scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, PlayerSelection, CombatUI, HandManager, CardUI, CardPile, Combatant, Enemy, character)
-scripts/Autoload/        Singletons : EventBus, CardDatabase, EnemyDatabase, CharacterDatabase
+scripts/Autoload/        Singletons : EventBus, Rng, CardDatabase, EnemyDatabase, CharacterDatabase
 scripts/Ressources/      Classes Resource de données (CardData, EnemyData, CharacterData) ; `Effects/` : Effect et ses sous-classes
 Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
 Ressources/Enemies/      Instances .tres d'ennemis (ex. Gobelin.tres)
@@ -86,7 +86,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ```
 
 **`HandManager.gd`**
-- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange et vide la défausse. Appelé par `FightManager._ready()` avec `deck_id` (`"starter"`) (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
+- `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange (`Rng.shuffle()`) et vide la défausse. Appelé par `FightManager._ready()` avec `deck_id` (`"starter"`) (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
 - `draw_card() -> bool` : prend la carte du dessus de la pioche, instancie `CardUI.tscn`, l'ajoute à la main et recalcule l'espacement. Pioche vide → la défausse est remélangée dans la pioche. Renvoie `false` si pioche et défausse sont vides.
 - `_on_card_played(card_data)` (sur le signal `played` de chaque carte, connecté dans `draw_card()`) : ajoute la carte jouée à la défausse.
 - `show_selected(card)` (appelé par `FightManager` sur `PlayerSelection.card_changed`) : appelle `set_selected()` sur chaque carte de la main (`true` pour la carte donnée, `false` pour les autres ; `null` = aucune).
@@ -109,6 +109,7 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 
 ### Autoloads (singletons)
 - **`EventBus`** : bus de signaux global, réservé aux **événements d'entrée** du joueur émis loin de `FightManager` qui les traite : `card_pressed`, `character_pressed`, `enemy_pressed`, `end_turn_pressed`. Un signal décrit ce qui s'est passé, jamais un ordre. Le reste suit « appeler vers le bas, signaler vers le haut » : un parent appelle ses enfants (`HandManager.show_selected()`, `card.on_hand_sorted()`), un enfant émet ses propres signaux (`Card.played`, `HandManager.piles_changed`, `PlayerSelection.changed`).
+- **`Rng`** : générateur aléatoire central avec graine (`RandomNumberGenerator`). **Tout le hasard passe par lui** : `Rng.randi_range()`, `Rng.pick(array)`, `Rng.shuffle(array)` (Fisher-Yates) ; jamais `randi()`, `randi_range()` ni `Array.shuffle()`, qui utilisent le générateur global. La graine est tirée au hasard au lancement et affichée (« Graine de la partie : N ») ; pour rejouer une partie : `godot --path . -- --seed=N`. `start_run(seed)` (null = aléatoire) sera appelé par le `World_Manager` à chaque partie. Utilisé pour le mélange de la pioche (`HandManager`) et la cible des ennemis (`FightManager._play_enemy_turn()`).
 - **`CardDatabase`** : dictionnaire `id → CardData` (`cards`, via `get_card(id)`) + decks de départ (`starter_decks` : liste d'ids, une entrée par exemplaire), via `get_deck(id)`. Seul le deck `"starter"` existe (10 Pistolets).
 - **`EnemyDatabase`** : dictionnaire `id → EnemyData` (`enemies`) + groupes de rencontres (`encounter_groups`), via `get_encounter(id)`. Un id de rencontre ou d'ennemi inconnu déclenche un `push_error` (visible dans le débogueur) au lieu d'être ignoré. Seul `goblin` existe : il remplit toutes les rencontres en attendant d'autres ennemis.
 - **`CharacterDatabase`** : dictionnaire `id → CharacterData` (`characters`, via `get_character(id)`) + équipes (`teams`, 3 personnages maximum car 3 points d'apparition), via `get_team(id)`. Équipe `"starter"` : `brain`, `muscle`, `driver`. `push_error` sur id inconnu. Déclaré dans `project.godot` par chemin (`res://…`) : l'éditeur pourra le remplacer par un uid.
@@ -156,6 +157,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` (avec ses effets en sous-ressources, chacun avec son `recipient`, et son `target_type`), puis l'ajouter à `CardDatabase.cards` et aux decks de `starter_decks`.
 - **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `Ressources/Enemies/`, l'ajouter à `EnemyDatabase.enemies`, puis le référencer dans `encounter_groups`.
 - **Nouveau personnage** : créer un `.tres` `CharacterData` dans `Ressources/Characters/`, l'ajouter à `CharacterDatabase.characters`, puis à une équipe de `teams`.
+- **Hasard** : toujours via l'autoload `Rng` (voir ci-dessus), pour que la graine rende la partie reproductible.
 - **Nouvel effet** : créer une sous-classe d'`Effect` dans `scripts/Ressources/Effects/` qui redéfinit `apply()`, `describe()` et, si besoin, `_default_recipient()`. Si l'effet demande une nouvelle capacité aux combattants, l'ajouter dans `Combatant`.
 
 ## Conventions
@@ -190,7 +192,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 **Ordre de travail décidé** (suite à l'audit complet de la base de code, avant tout ajout de contenu) :
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
-3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine, `CanvasLayer`, bases de données.
+3. **Architecture** (branche `refactor/architecture`, en cours) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer`, bases de données.
 4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
@@ -221,7 +223,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 2 | **Architecture : hasard non maîtrisé** : `randi_range()` et `shuffle()` utilisent le générateur global. Un roguelike a besoin d'un générateur central avec graine (parties et bugs reproductibles). |
 | 2 | **Architecture : interface sous un `Node2D`** : `CombatUI` et `End_Fight_Label` sont des `Control` posés sous `FightManager` (largeur 1152 en dur) au lieu d'un `CanvasLayer`. |
 | 2 | **Bases de données** : `id` incohérents (`CardData.id` vide pour le Pistolet, `"1"` pour le Gobelin, clés de dictionnaire différentes), dictionnaires non typés (`Dictionary[String, CardData]` possible), `@export` inutile sur un autoload, pas de validation du contenu au démarrage. |
 | 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |

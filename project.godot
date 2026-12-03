@@ -21,6 +21,7 @@ EnemyDatabase="*uid://cqgn66kqs1quk"
 CardDatabase="*uid://dlsebh8cr6q6q"
 EventBus="*uid://wfn5k2oerjig"
 CharacterDatabase="*res://scripts/Autoload/CharacterDatabase.gd"
+Rng="*res://scripts/Autoload/Rng.gd"
 
 [display]
 

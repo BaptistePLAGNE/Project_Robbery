@@ -183,7 +183,7 @@ func _play_enemy_turn() -> void:
 		# Équipe entièrement morte : les ennemis restants ne jouent pas.
 		if alive_characters.is_empty():
 			break
-		enemy.execute_turn(alive_characters[randi_range(0, alive_characters.size() - 1)])
+		enemy.execute_turn(Rng.pick(alive_characters))
 		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
 
 # Début du tour du joueur : main complétée, personnages de nouveau
