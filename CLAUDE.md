@@ -173,6 +173,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
 - Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
+- **Fins de ligne LF** partout, imposées par `.gitattributes` (`* text=auto eol=lf`, images et `.psd` en binaire) et `.editorconfig` : indépendant du réglage `core.autocrlf` de la machine.
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
 
 ## Méthode de travail (préférences du propriétaire du projet)
@@ -196,7 +197,10 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 1. **Accès à Godot** pour tester (session Claude Code locale sur le PC du propriétaire) et tests automatisés.
 2. **Corrections P0** sur la branche `fix/audit-p0` (**fait**, PR à valider) : verrou de tour via une **machine à états du combat** (`PLAYER_TURN`, `ENEMY_TURN`, `VICTORY`, `DEFEAT` : actions du joueur et bouton « Fin de tour » actifs seulement en `PLAYER_TURN`, plus aucune transition après `VICTORY` / `DEFEAT`), première action ennemie sautée, animations des cartes, fin de combat double, ciblage des cartes, réglages d'affichage.
 3. **Architecture** (branche `refactor/architecture`, **fait**, PR à valider) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
-4. **Conventions** (renommages en une PR dédiée, faite avec l'éditeur Godot pour mettre à jour les références), typage, code mort, outillage (GUT ou GdUnit4, gdtoolkit, CI, `.gitattributes`).
+4. **Conventions et outillage**, en trois PR :
+   - **Conventions dans le code** (branche `chore/conventions`, en cours) : `.gitattributes` (**fait**), code mort, typage et avertissements, nombres magiques, noms de variables et de nœuds.
+   - **Outillage** : tests automatisés avec **GUT** (choisi), `gdlint` / `gdformat`, CI GitHub Actions.
+   - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
 **Décisions prises :**
@@ -204,13 +208,13 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - Bouclier : celui des personnages disparaît au début du tour du joueur, celui des ennemis au début de leur tour.
 - Buffs / debuffs : actifs tout le combat.
 - Équipe de départ fixe de 3 braqueurs (`CharacterDatabase`, équipe `"starter"`).
+- **Fichiers et dossiers en snake_case** (guide officiel Godot) ; `class_name` en PascalCase. Tests avec GUT.
 - **Carte sélectionnée centrée** (validé, implémenté) : `top_level = true` pendant la sélection, centre calculé depuis la taille de l'écran (pas de nœud repère `SelectedCardAnchor` : inutile tant que le centre exact convient).
 
 **Questions encore ouvertes :**
 - Règle de fin de tour : compléter la main jusqu'à 5 (actuel) ou défausser toute la main puis repiocher 5 (Slay the Spire).
 - Représentation du deck dynamique du `World_Manager` : nœud avec sous-nodes ou `Array[CardData]`.
 - Nom de la ressource personnage : `CharacterData` choisi (convention anglaise) alors que le propriétaire avait proposé « PersonnageData » ; il a validé la PR sans demander de renommage.
-- Choix de convention de nommage des fichiers et dossiers (snake_case du guide officiel, ou PascalCase) à trancher avant la PR de renommage.
 
 ## Points d'attention connus
 
@@ -226,7 +230,7 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions, pas de `.gitattributes` (fins de ligne LF, projet édité sous Windows). |
+| 2 | **Outillage** : aucun test automatisé (GUT ou GdUnit4), pas de vérification de style (gdtoolkit : `gdlint` / `gdformat`), pas de CI GitHub Actions. |
 | 1 | **Nommage** (guide de style GDScript) : variables en PascalCase (`Description`, `_set_Separation`), fautes de frappe (`Charcter_SpawnPoint` dans la scène, `over_lenght`), `character.gd` en minuscule contre PascalCase ailleurs, dossiers à la casse mélangée (`Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`). |
 | 1 | **Typage incomplet** (variables non typées restantes, ex. `CardUI.tween`…) et avertissements GDScript non activés dans les réglages du projet. |
 | 1 | **Code mort** : `card_node`, `follow_speed`, `node_2d` dans `CombatUI`, `card_scene` / `enemy_scene` dans `CombatUI`, `_remove_card()`, lignes commentées (`#class_name…`, `##print…`). |

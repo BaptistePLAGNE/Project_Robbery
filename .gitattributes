@@ -1,0 +1,18 @@
+# Fins de ligne : LF partout, dans le dépôt ET dans la copie de travail,
+# quel que soit le réglage core.autocrlf de la machine (Godot écrit en LF ;
+# sous Windows, autocrlf=true convertissait en CRLF et faisait apparaître
+# des fichiers « modifiés » dont seules les fins de ligne changeaient).
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis ni comparés comme du texte.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.psd binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.pck binary
