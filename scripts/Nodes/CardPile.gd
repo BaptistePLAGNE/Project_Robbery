@@ -15,6 +15,14 @@ extends Control
 @export var back_color: Color = Color(0.45, 0.1, 0.1)
 @export var border_color: Color = Color(0.9, 0.8, 0.5)
 
+# Placement du label sous la pile, et style des couches.
+const LABEL_GAP: float = 4.0
+const LABEL_HEIGHT: float = 20.0
+const BORDER_WIDTH: int = 2
+const CORNER_RADIUS: int = 6
+# Opacité du contour d'une pile vide.
+const EMPTY_BORDER_ALPHA: float = 0.4
+
 var _layers_root: Control
 var _count_label: Label
 
@@ -26,8 +34,8 @@ func _ready() -> void:
 
 	_count_label = Label.new()
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_count_label.position = Vector2(0, card_size.y + layer_offset.y * max_layers + 4)
-	_count_label.size = Vector2(card_size.x, 20)
+	_count_label.position = Vector2(0, card_size.y + layer_offset.y * max_layers + LABEL_GAP)
+	_count_label.size = Vector2(card_size.x, LABEL_HEIGHT)
 	add_child(_count_label)
 
 	set_count(0)
@@ -51,9 +59,9 @@ func set_count(count: int) -> void:
 func _make_layer(offset: Vector2, empty: bool) -> Panel:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0) if empty else back_color
-	style.border_color = Color(border_color, 0.4) if empty else border_color
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
+	style.border_color = Color(border_color, EMPTY_BORDER_ALPHA) if empty else border_color
+	style.set_border_width_all(BORDER_WIDTH)
+	style.set_corner_radius_all(CORNER_RADIUS)
 
 	var layer := Panel.new()
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE

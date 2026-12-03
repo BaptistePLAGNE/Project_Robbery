@@ -13,6 +13,11 @@ extends Control
 # Échelle de la carte sélectionnée, envoyée au centre de l'écran.
 @export var selected_scale: float = 1.3
 
+# Ordre d'affichage : carte survolée au-dessus de ses voisines, carte
+# sélectionnée au-dessus de tout.
+const HOVER_Z_INDEX: int = 10
+const SELECTED_Z_INDEX: int = 100
+
 var data: CardData
 var tween: Tween
 
@@ -54,7 +59,7 @@ func set_selected(selected: bool) -> void:
 		if is_selected:
 			return
 		is_selected = true
-		z_index = 100
+		z_index = SELECTED_Z_INDEX
 		_leave_hand()
 		var screen_center: Vector2 = get_viewport_rect().size / 2.0
 		# Le pivot est au centre de la carte : l'agrandissement ne la décale pas.
@@ -139,7 +144,7 @@ func _on_mouse_entered() -> void:
 	is_hovered = true
 	if is_selected:
 		return
-	z_index = 10
+	z_index = HOVER_Z_INDEX
 	_animate_to_rest()
 
 func _on_mouse_exited() -> void:

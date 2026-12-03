@@ -6,6 +6,12 @@ signal piles_changed(draw_count: int, discard_count: int)
 
 @onready var card_scene: PackedScene = preload("res://scenes/CardUI.tscn")
 
+# Largeur maximale de la main, en fraction de la largeur de l'écran : au-delà,
+# les cartes se chevauchent.
+@export var max_width_ratio: float = 2.0 / 3.0
+# Espacement entre les cartes quand elles tiennent sans se chevaucher.
+@export var default_separation: int = 4
+
 # Largeur d'une carte, mesurée une seule fois (voir _get_card_width()).
 var _card_width: float = -1.0
 
@@ -62,11 +68,11 @@ func _on_child_exiting_tree(_node: Node) -> void:
 func _set_Separation() -> void:
 	var nb_cards: int = get_child_count()
 	
-	var over_lenght: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x / 1.5)
+	var over_lenght: int = int(nb_cards * _get_card_width() - get_viewport_rect().size.x * max_width_ratio)
 	if over_lenght > 0:
 		add_theme_constant_override("separation", -over_lenght / nb_cards)
 	else:
-		add_theme_constant_override("separation",4)
+		add_theme_constant_override("separation", default_separation)
 
 
 # Mesure la largeur d'une carte sur une instance temporaire, libérée aussitôt,

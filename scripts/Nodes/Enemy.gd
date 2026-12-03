@@ -1,6 +1,9 @@
 class_name Enemy extends Combatant
 
 @onready var enemy_image: Sprite2D = $EnemyImage
+# Intention : action prévue au prochain tour, affichée au-dessus de l'ennemi.
+@onready var intent_icon: Sprite2D = $IntentIcon
+@onready var intent_label: Label = $IntentLabel
 
 var data: EnemyData
 
@@ -8,29 +11,10 @@ var current_action: Effect = null
 # Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
 var turn_count: int = 0
 
-# Intention : action prévue au prochain tour, affichée au-dessus de l'ennemi.
-# Nœuds créés par code (voir _create_intent_nodes()), faute de nœuds dans Enemy.tscn.
-var intent_icon: Sprite2D
-var intent_label: Label
-
 func _ready() -> void:
 	super()
-	_create_intent_nodes()
 	# Les dégâts annoncés incluent le modificateur d'attaque.
 	attack_modifier_changed.connect(func(_value: int) -> void: _update_intent_ui())
-
-func _create_intent_nodes() -> void:
-	intent_icon = Sprite2D.new()
-	intent_icon.position = Vector2(-55, -80)
-	intent_icon.visible = false
-	add_child(intent_icon)
-
-	intent_label = Label.new()
-	intent_label.position = Vector2(-47, -88)
-	var settings := LabelSettings.new()
-	settings.font_size = 8
-	intent_label.label_settings = settings
-	add_child(intent_label)
 
 func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
