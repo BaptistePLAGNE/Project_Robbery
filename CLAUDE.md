@@ -20,7 +20,7 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 
 ### Architecture prévue (pas encore implémentée)
 - **`World_Manager`** : à l'image de `FightManager`, il gérera un **monde**, c'est-à-dire une suite de combats et d'autres événements. `FightManager` deviendra une scène instanciée par `World_Manager` pour chaque combat.
-- **Deck du joueur** : il appartiendra au niveau du monde (`World_Manager`) et non au combat. Il sera **dynamique** : le joueur pourra ajouter, supprimer et modifier ses cartes au fil du monde. Deux représentations possibles, à trancher : un nœud avec une sous-node par carte, ou une variable liste (`Array[CardData]`).
+- **Deck du joueur** : il appartiendra au niveau du monde (`World_Manager`) et non au combat. Il sera **dynamique** : le joueur pourra ajouter, supprimer et modifier ses cartes au fil du monde. Représentation décidée : `Array[CardData]` de copies ; un deck de départ par monde (ressource `WorldData`).
 - **Équipe** : de la même façon, l'équipe de braqueurs viendra du `World_Manager` ; aujourd'hui `FightManager.team_id` (`"starter"`, exporté comme `encounter_id` et `deck_id`) la lit dans `CharacterDatabase`.
 - **À adapter** : aujourd'hui `FightManager._ready()` crée le deck avec `HandManager.setup_deck(deck_id)` (deck de départ de `CardDatabase`). Il faudra le remplacer par le deck fourni par son parent (`World_Manager`). Comme les cartes pourront être modifiées, le combat devra travailler sur des copies, ou le deck devra stocker des `CardData` propres au joueur, pour ne pas altérer les ressources `.tres` partagées.
 
@@ -218,8 +218,14 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 4. **Conventions et outillage**, en trois PR :
    - **Conventions dans le code** (branche `chore/conventions`, **fait**, fusionné) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques (**fait**), noms de variables et de nœuds (**fait**).
    - **Outillage** (branche `chore/tooling`, **fait**, fusionné) : tests automatisés avec **GUT** (**fait** : 40 tests unitaires et d'intégration), `gdlint` / `gdformat` (**fait**), CI GitHub Actions (**fait**).
-   - **Renommage des fichiers et dossiers en snake_case** (branche `chore/snake-case-files`, **fait**, PR à valider) : fait avec `git mv` plutôt que dans l'éditeur (casse seule ignorée par git sous Windows, `preload` non mis à jour par l'éditeur) ; `Ressources/` devient `resources/` ; pack craftpix laissé tel quel.
-5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
+   - **Renommage des fichiers et dossiers en snake_case** (branche `chore/snake-case-files`, **fait**, fusionné) : fait avec `git mv` plutôt que dans l'éditeur (casse seule ignorée par git sous Windows, `preload` non mis à jour par l'éditeur) ; `Ressources/` devient `resources/` ; pack craftpix laissé tel quel.
+5. **Mécaniques de combat** (branche `feat/combat-mechanics`, en cours), sans contenu visible : vérifiées par les tests GUT.
+   - Cible ennemie tirée et **annoncée à l'avance** dans l'intention.
+   - **Cible alliée** (`ALLY`, `ALL_ALLIES`) et **clic droit** pour retirer un personnage de la sélection.
+   - **Actions ennemies à plusieurs effets**.
+   - **Textes affichés en français, via `tr()`**.
+6. **`WorldManager`** : ressource `WorldData` par monde, deck du monde en `Array[CardData]` de copies, enchaînement des combats.
+7. **Contenu** (cartes, ennemis, personnages) avec les visuels du propriétaire.
 
 **Décisions prises :**
 - Énergie = nombre de personnages à mobiliser ; une carte se joue avec **exactement** `cost_value` personnages, le premier sélectionné est le lanceur.
@@ -227,11 +233,20 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 - Buffs / debuffs : actifs tout le combat.
 - Équipe de départ fixe de 3 braqueurs (`CharacterDatabase`, équipe `"starter"`).
 - **Fichiers et dossiers en snake_case** (guide officiel Godot) ; `class_name` en PascalCase. Tests avec GUT.
+- **Fin de tour** : la main est **complétée jusqu'à 5** cartes ; les cartes non jouées restent en main (règle actuelle conservée, pas de défausse de la main façon *Slay the Spire*).
+- **Cible des ennemis** : tirée au hasard parmi les personnages vivants **au moment où l'ennemi planifie son action** (début du tour du joueur), et **affichée** avec l'intention (« Attaque 10 → Le Cerveau ») : le joueur peut protéger le personnage visé. Si la cible meurt avant l'action, l'ennemi en tire une autre au moment d'agir.
+- **Cible alliée** : quand la sélection est complète (`cost_value` personnages), le clic suivant sur un personnage le désigne comme cible au lieu de le (dé)sélectionner (règle généralisée des cartes `SELF`) ; un **clic droit** sur un personnage le retire de la sélection.
+- **Actions ennemies** : une action peut contenir **plusieurs effets** (« Attaque 6 + Bouclier 4 »), comme une carte.
+- **Textes affichés** : **en français**, chacun passé par `tr()` pour préparer une traduction.
+- **Deck** : appartient au **`WorldManager`**, avec un **deck de départ propre à chaque monde** (quelques cartes spécifiques par monde) ; ajouts, suppressions et **améliorations** au fil du monde. Représentation : **`Array[CardData]` de copies** (`duplicate()`), pour qu'une amélioration ne touche jamais la ressource `.tres` partagée. Le combat reçoit ce deck de son parent.
+- **Mondes** : une **ressource `WorldData`** par monde (id, pays, deck de départ, rencontres, cartes spécifiques), répertoriée dans une `WorldDatabase`.
+- **Rôles des personnages** : interchangeables pour l'instant ; une identité mécanique (carte réservée à un rôle…) sera décidée plus tard, après avoir joué.
+- **Contenu et visuels** : ennemis, cartes et personnages seront conçus par le propriétaire avec leurs visuels. En attendant, **aucun contenu de test visible** : les nouvelles mécaniques sont vérifiées par les tests GUT uniquement.
 - **Carte sélectionnée centrée** (validé, implémenté) : `top_level = true` pendant la sélection, centre calculé depuis la taille de l'écran (pas de nœud repère `SelectedCardAnchor` : inutile tant que le centre exact convient).
 
 **Questions encore ouvertes :**
-- Règle de fin de tour : compléter la main jusqu'à 5 (actuel) ou défausser toute la main puis repiocher 5 (Slay the Spire).
-- Représentation du deck dynamique du `World_Manager` : nœud avec sous-nodes ou `Array[CardData]`.
+- Forme d'une **amélioration** de carte (valeurs augmentées, coût réduit, nouvel effet ?) et d'un **plateau** de monde (carte de nœuds façon *Slay the Spire* ?) : à décider avec le `WorldManager`.
+- Texte des cartes : description écrite à la main (actuel) ou **générée à partir des effets** (évite qu'elle se désynchronise des valeurs, utile avec les améliorations).
 - Nom de la ressource personnage : `CharacterData` choisi (convention anglaise) alors que le propriétaire avait proposé « PersonnageData » ; il a validé la PR sans demander de renommage.
 
 ## Points d'attention connus
@@ -247,7 +262,7 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
-| 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
+| 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (règle de clic décidée, voir « Décisions prises » ; à implémenter, étape 5). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet (plusieurs effets décidés, étape 5). |
+| 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → décidé : tout en français, via `tr()` (étape 5). |
+| 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (décidé : clic droit pour retirer un personnage de la sélection, étape 5). |
 | 1 | **Divers** : paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s_l400.jpg`, `web_700.png`) à ne jamais publier dans une build. |
