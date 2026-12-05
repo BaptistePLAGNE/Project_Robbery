@@ -101,3 +101,38 @@ func test_defaite_et_etat_terminal() -> void:
 	assert_eq(fight.state, FightManager.CombatState.DEFEAT)
 	await wait_seconds(FightManager.END_FIGHT_DELAY + 0.2)
 	assert_eq(results, [FightManager.CombatState.DEFEAT])
+
+
+func test_l_intention_annonce_la_cible() -> void:
+	var target: Combatant = _goblin().planned_target
+	assert_not_null(target, "le gobelin attaque : une cible est annoncée")
+	assert_has(fight._get_alive_characters(), target)
+	assert_string_contains(_goblin().intent_label.text, "→ " + target.get_display_name())
+
+
+func test_l_ennemi_frappe_la_cible_annoncee() -> void:
+	var target: Combatant = _goblin().planned_target
+	EventBus.end_turn_pressed.emit()
+	await wait_seconds(FightManager.ENEMY_ACTION_DELAY + 0.2)
+	for character in fight._get_alive_characters():
+		var lost_hp: int = character.max_hp - character.current_hp
+		assert_eq(lost_hp, 10 if character == target else 0, character.get_display_name())
+
+
+func test_nouvelle_cible_annoncee_a_chaque_tour() -> void:
+	EventBus.end_turn_pressed.emit()
+	await wait_seconds(FightManager.ENEMY_ACTION_DELAY + 0.2)
+	assert_not_null(_goblin().planned_target, "cible du tour suivant annoncée")
+
+
+func test_cible_morte_remplacee() -> void:
+	var target: Combatant = _goblin().planned_target
+	target.take_damage(target.max_hp)
+	assert_null(_goblin().planned_target, "annonce retirée")
+	assert_false(_goblin().intent_label.text.contains("→"))
+	EventBus.end_turn_pressed.emit()
+	await wait_seconds(FightManager.ENEMY_ACTION_DELAY + 0.2)
+	var lost_hp: int = 0
+	for character in fight._get_alive_characters():
+		lost_hp += character.max_hp - character.current_hp
+	assert_eq(lost_hp, 10, "le gobelin a frappé un autre personnage")

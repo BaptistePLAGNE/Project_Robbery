@@ -52,6 +52,12 @@ func get_receivers(
 	return receivers
 
 
+# true si l'effet vise la cible : l'ennemi qui le joue doit alors choisir
+# (et annoncer) un personnage.
+func needs_target() -> bool:
+	return get_recipient() == Recipient.TARGET
+
+
 # --- À redéfinir dans les sous-classes ---
 
 

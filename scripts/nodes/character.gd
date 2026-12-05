@@ -15,6 +15,10 @@ func init_character(character_data: CharacterData) -> void:
 		character_image.texture = data.texture
 
 
+func get_display_name() -> String:
+	return data.name
+
+
 # Mobilisé (false) ou de nouveau disponible (true) ; le shader grise le
 # personnage indisponible.
 func set_available(value: bool) -> void:

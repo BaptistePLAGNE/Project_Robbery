@@ -52,6 +52,7 @@ func _ready() -> void:
 
 	_spawn_enemies(encounter_id)
 	_spawn_team(team_id)
+	_plan_enemy_targets()
 	combat_ui.hand.setup_deck(deck_id)
 	_refill_hand()
 
@@ -196,14 +197,18 @@ func _on_end_turn_pressed() -> void:
 # --- Tours ---
 
 
-# Chaque ennemi vivant joue son action sur un personnage vivant au hasard.
+# Chaque ennemi vivant joue son action sur la cible qu'il a annoncée.
 func _play_enemy_turn() -> void:
 	for enemy in _get_alive_enemies():
 		var alive_characters: Array[Character] = _get_alive_characters()
 		# Équipe entièrement morte : les ennemis restants ne jouent pas.
 		if alive_characters.is_empty():
 			break
-		enemy.execute_turn(Rng.pick(alive_characters))
+		# Cible annoncée ; si elle est morte entre-temps, une autre au hasard.
+		var target: Combatant = enemy.planned_target
+		if target == null or not is_instance_valid(target) or not target.is_alive:
+			target = Rng.pick(alive_characters)
+		enemy.execute_turn(target)
 		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
 
 
@@ -215,8 +220,20 @@ func _start_player_turn() -> void:
 	for character in _get_alive_characters():
 		character.set_available(true)
 		character.reset_shield()
+	_plan_enemy_targets()
 	_update_energy()
 	_set_state(CombatState.PLAYER_TURN)
+
+
+# Chaque ennemi dont l'action vise un personnage en tire un au hasard parmi
+# les vivants et l'annonce dans son intention : le joueur sait qui protéger.
+func _plan_enemy_targets() -> void:
+	var alive_characters: Array[Character] = _get_alive_characters()
+	for enemy in _get_alive_enemies():
+		var target: Character = null
+		if enemy.needs_target():
+			target = Rng.pick(alive_characters)
+		enemy.set_planned_target(target)
 
 
 # Complète la main jusqu'à HAND_SIZE (moins si pioche et défausse sont vides).

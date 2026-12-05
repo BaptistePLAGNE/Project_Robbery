@@ -84,6 +84,12 @@ func apply_debuff(amount: int) -> void:
 	attack_modifier_changed.emit(attack_modifier)
 
 
+# Nom affiché au joueur (intention ennemie, messages). Redéfini par
+# Character et Enemy, qui lisent le nom de leurs données.
+func get_display_name() -> String:
+	return name
+
+
 # Mort : signalée puis le nœud quitte la scène (comportement actuel : le
 # combattant disparaît du plateau).
 func _die() -> void:

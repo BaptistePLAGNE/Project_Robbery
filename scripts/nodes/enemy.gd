@@ -3,6 +3,11 @@ class_name Enemy extends Combatant
 var data: EnemyData
 var current_action: Effect = null
 
+# Personnage visé par l'action prévue, choisi par FightManager au début du
+# tour du joueur et annoncé dans l'intention (null si l'action ne vise
+# personne, ou si la cible est morte entre-temps).
+var planned_target: Combatant = null
+
 # Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
 var turn_count: int = 0
 
@@ -19,6 +24,10 @@ func _ready() -> void:
 	attack_modifier_changed.connect(func(_value: int) -> void: _update_intent_ui())
 
 
+func get_display_name() -> String:
+	return data.name
+
+
 func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
 	setup_stats(data.max_hp)
@@ -33,7 +42,28 @@ func init_enemy(enemy_data: EnemyData) -> void:
 func plan_next_turn() -> void:
 	current_action = data.get_next_action(turn_count)
 	turn_count += 1
+	# La cible de la nouvelle action sera choisie au début du tour du joueur.
+	set_planned_target(null)
+
+
+# true si l'action prévue vise un personnage (il faut lui choisir une cible).
+func needs_target() -> bool:
+	return current_action != null and current_action.needs_target()
+
+
+# Annonce la cible de l'action prévue. Si elle meurt avant que l'ennemi
+# agisse, l'annonce est retirée (FightManager en tirera une autre).
+func set_planned_target(target: Combatant) -> void:
+	if planned_target != null and planned_target.died.is_connected(_on_planned_target_died):
+		planned_target.died.disconnect(_on_planned_target_died)
+	planned_target = target
+	if planned_target != null:
+		planned_target.died.connect(_on_planned_target_died)
 	_update_intent_ui()
+
+
+func _on_planned_target_died(_combatant: Combatant) -> void:
+	set_planned_target(null)
 
 
 func _update_intent_ui() -> void:
@@ -46,8 +76,12 @@ func _update_intent_ui() -> void:
 	intent_icon.texture = current_action.icon
 	intent_icon.visible = current_action.icon != null
 
-	# Chaque effet décrit son intention (dégâts modificateur compris).
-	intent_label.set_text(current_action.describe(self))
+	# Chaque effet décrit son intention (dégâts modificateur compris), suivie
+	# du personnage visé quand il est connu.
+	var text: String = current_action.describe(self)
+	if planned_target != null:
+		text += " → %s" % planned_target.get_display_name()
+	intent_label.set_text(text)
 
 
 func execute_turn(target: Combatant) -> void:
