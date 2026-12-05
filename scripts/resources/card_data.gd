@@ -5,8 +5,15 @@ extends Resource
 # Cible de la carte, qui décide du clic qui la joue :
 # - ENEMY : clic sur l'ennemi visé ;
 # - ALL_ENEMIES : clic sur n'importe quel ennemi, la carte les touche tous ;
-# - SELF : clic sur le lanceur (premier personnage sélectionné).
-enum TargetType { ENEMY, ALL_ENEMIES, SELF }
+# - SELF : clic sur le lanceur (premier personnage sélectionné) ;
+# - ALLY : clic sur le personnage visé (mobilisé ou non) ;
+# - ALL_ALLIES : clic sur n'importe quel personnage, la carte touche toute
+#   l'équipe vivante.
+# Pour les cibles alliées, le clic joue la carte dès que la sélection est
+# complète (au lieu de sélectionner le personnage) : on retire un
+# personnage de la sélection par un clic droit.
+# Nouvelles valeurs toujours ajoutées à la fin : les .tres stockent l'entier.
+enum TargetType { ENEMY, ALL_ENEMIES, SELF, ALLY, ALL_ALLIES }
 
 @export var id: String = ""
 @export var name: String = ""

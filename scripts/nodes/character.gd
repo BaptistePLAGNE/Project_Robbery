@@ -26,9 +26,12 @@ func set_available(value: bool) -> void:
 	character_image.material.set_shader_parameter("active", not value)
 
 
+# Les clics sont signalés même si le personnage est déjà mobilisé : il peut
+# être la cible d'une carte alliée. FightManager décide quoi en faire.
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				if available:
-					EventBus.character_pressed.emit(self)
+	if not is_alive:
+		return
+	if event.is_action_pressed("select"):
+		EventBus.character_pressed.emit(self)
+	elif event.is_action_pressed("deselect"):
+		EventBus.character_deselect_pressed.emit(self)

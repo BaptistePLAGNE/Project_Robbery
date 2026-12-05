@@ -15,6 +15,9 @@ signal card_pressed(card: Card)
 
 signal character_pressed(character: Character)
 
+# Clic droit (action « deselect ») sur un personnage.
+signal character_deselect_pressed(character: Character)
+
 signal enemy_pressed(enemy: Enemy)
 
 signal end_turn_pressed

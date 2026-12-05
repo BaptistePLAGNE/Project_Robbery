@@ -58,6 +58,12 @@ func toggle_character(character: Character) -> void:
 	changed.emit()
 
 
+# Retire le personnage de la sélection s'il y était (clic droit).
+func remove_character(character: Character) -> void:
+	if characters.has(character):
+		toggle_character(character)
+
+
 func clear_characters() -> void:
 	for pin: Sprite2D in _pins.values():
 		pin.queue_free()
@@ -88,14 +94,19 @@ func is_card_playable() -> bool:
 	return true
 
 
-# Carte « soi-même » prête : cliquer sur le lanceur la joue au lieu de le
-# désélectionner.
-func is_self_play_click(character: Character) -> bool:
-	return (
-		is_card_playable()
-		and card.data.target_type == CardData.TargetType.SELF
-		and character == get_caster()
-	)
+# true si ce clic sur un personnage joue la carte (au lieu de le
+# sélectionner) : carte jouable qui vise le lanceur (SELF, clic sur le
+# lanceur) ou un allié (ALLY / ALL_ALLIES, clic sur n'importe quel
+# personnage vivant, mobilisé ou non).
+func is_target_click(character: Character) -> bool:
+	if not is_card_playable() or not character.is_alive:
+		return false
+	match card.data.target_type:
+		CardData.TargetType.SELF:
+			return character == get_caster()
+		CardData.TargetType.ALLY, CardData.TargetType.ALL_ALLIES:
+			return true
+	return false
 
 
 # Message d'aide (vide = rien à signaler). available = personnages vivants
@@ -117,9 +128,20 @@ func get_hint(available: int) -> String:
 		)
 	if selected > cost:
 		return (
-			"Trop de personnages : retirez-en %d pour jouer « %s »"
+			"Trop de personnages : retirez-en %d (clic droit) pour jouer « %s »"
 			% [selected - cost, card.data.name]
 		)
-	if card.data.target_type == CardData.TargetType.SELF:
-		return "Cliquez sur %s pour jouer « %s »" % [get_caster().data.name, card.data.name]
+	return _get_target_hint()
+
+
+# Sélection complète : rappelle comment jouer une carte qui vise un
+# personnage (vide pour les cartes qui visent un ennemi, déjà évidentes).
+func _get_target_hint() -> String:
+	match card.data.target_type:
+		CardData.TargetType.SELF:
+			return "Cliquez sur %s pour jouer « %s »" % [get_caster().data.name, card.data.name]
+		CardData.TargetType.ALLY:
+			return "Cliquez sur le personnage à cibler avec « %s »" % card.data.name
+		CardData.TargetType.ALL_ALLIES:
+			return "Cliquez sur un personnage pour jouer « %s » sur toute l'équipe" % card.data.name
 	return ""

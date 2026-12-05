@@ -95,7 +95,5 @@ func execute_turn(target: Combatant) -> void:
 
 
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				EventBus.enemy_pressed.emit(self)
+	if event.is_action_pressed("select"):
+		EventBus.enemy_pressed.emit(self)

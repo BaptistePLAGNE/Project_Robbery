@@ -45,6 +45,7 @@ var state: CombatState = CombatState.PLAYER_TURN
 func _ready() -> void:
 	EventBus.card_pressed.connect(_on_card_pressed)
 	EventBus.character_pressed.connect(_on_character_pressed)
+	EventBus.character_deselect_pressed.connect(_on_character_deselect_pressed)
 	EventBus.enemy_pressed.connect(_on_enemy_pressed)
 	EventBus.end_turn_pressed.connect(_on_end_turn_pressed)
 	selection.changed.connect(_update_selection_hint)
@@ -132,16 +133,39 @@ func _on_card_pressed(card: Card) -> void:
 	selection.toggle_card(card)
 
 
-# Ajoute ou retire le personnage de la sélection (plusieurs personnages
-# peuvent être mobilisés pour une carte).
+# Clic sur un personnage : joue la carte s'il en est la cible (carte SELF,
+# ALLY ou ALL_ALLIES avec une sélection complète), sinon l'ajoute à la
+# sélection ou l'en retire (plusieurs personnages peuvent être mobilisés).
 func _on_character_pressed(character: Character) -> void:
 	if state != CombatState.PLAYER_TURN:
 		return
-	# Carte « soi-même » : cliquer sur le lanceur la joue.
-	if selection.is_self_play_click(character):
-		_play_selected_card([character])
+	if selection.is_target_click(character):
+		_play_selected_card(_get_ally_targets(character))
+		return
+	# Un personnage déjà mobilisé ce tour ne peut plus payer de carte.
+	if not character.available:
 		return
 	selection.toggle_character(character)
+
+
+# Clic droit sur un personnage : il quitte la sélection.
+func _on_character_deselect_pressed(character: Character) -> void:
+	if state != CombatState.PLAYER_TURN:
+		return
+	selection.remove_character(character)
+
+
+# Cibles d'une carte alliée selon son target_type (clicked = personnage cliqué).
+func _get_ally_targets(clicked: Character) -> Array[Combatant]:
+	var targets: Array[Combatant] = []
+	match selection.card.data.target_type:
+		CardData.TargetType.SELF:
+			targets.append(selection.get_caster())
+		CardData.TargetType.ALLY:
+			targets.append(clicked)
+		CardData.TargetType.ALL_ALLIES:
+			targets.assign(_get_alive_characters())
+	return targets
 
 
 # Clic sur un ennemi : joue la carte si elle vise un ou tous les ennemis.
@@ -155,7 +179,8 @@ func _on_enemy_pressed(enemy: Enemy) -> void:
 		CardData.TargetType.ALL_ENEMIES:
 			targets.assign(_get_alive_enemies())
 		_:
-			# Carte « soi-même » : elle se joue en cliquant sur le lanceur.
+			# Cartes SELF / ALLY / ALL_ALLIES : elles se jouent en cliquant
+			# sur un personnage.
 			return
 	_play_selected_card(targets)
 

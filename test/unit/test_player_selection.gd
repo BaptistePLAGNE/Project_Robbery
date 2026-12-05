@@ -87,8 +87,8 @@ func test_messages_d_aide() -> void:
 func test_carte_soi_meme() -> void:
 	selection.set_card(_make_card(1, CardData.TargetType.SELF))
 	selection.toggle_character(characters[0])
-	assert_true(selection.is_self_play_click(characters[0]))
-	assert_false(selection.is_self_play_click(characters[1]))
+	assert_true(selection.is_target_click(characters[0]))
+	assert_false(selection.is_target_click(characters[1]))
 	assert_string_contains(selection.get_hint(3), "Cliquez sur A")
 
 
@@ -100,3 +100,32 @@ func test_clear_vide_tout() -> void:
 	assert_null(selection.card)
 	assert_true(selection.characters.is_empty())
 	assert_signal_emitted_with_parameters(selection, "card_changed", [null])
+
+
+func test_carte_alliee_tout_personnage_est_une_cible() -> void:
+	selection.set_card(_make_card(1, CardData.TargetType.ALLY))
+	selection.toggle_character(characters[0])
+	characters[2].set_available(false)
+	assert_true(selection.is_target_click(characters[0]), "le lanceur lui-même")
+	assert_true(selection.is_target_click(characters[2]), "même déjà mobilisé")
+	assert_string_contains(selection.get_hint(3), "personnage à cibler")
+
+
+func test_carte_alliee_incomplete_ne_cible_pas() -> void:
+	selection.set_card(_make_card(2, CardData.TargetType.ALL_ALLIES))
+	selection.toggle_character(characters[0])
+	assert_false(selection.is_target_click(characters[1]), "il manque un personnage")
+
+
+func test_carte_ennemie_ne_cible_jamais_un_personnage() -> void:
+	selection.set_card(_make_card(1, CardData.TargetType.ENEMY))
+	selection.toggle_character(characters[0])
+	assert_false(selection.is_target_click(characters[1]))
+
+
+func test_remove_character() -> void:
+	selection.toggle_character(characters[0])
+	selection.toggle_character(characters[1])
+	selection.remove_character(characters[0])
+	selection.remove_character(characters[2])
+	assert_eq(selection.characters, [characters[1]] as Array[Character])
