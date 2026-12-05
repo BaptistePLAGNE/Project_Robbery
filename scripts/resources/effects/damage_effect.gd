@@ -13,4 +13,4 @@ func apply(source: Combatant, receiver: Combatant) -> void:
 
 
 func describe(source: Combatant) -> String:
-	return "Attaque %d" % get_damage(source)
+	return tr("Attaque %d") % get_damage(source)

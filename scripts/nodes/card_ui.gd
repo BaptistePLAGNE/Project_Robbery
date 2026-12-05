@@ -170,10 +170,8 @@ func _on_mouse_exited() -> void:
 
 
 func _on_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if event.pressed:
-				EventBus.card_pressed.emit(self)
+	if event.is_action_pressed("select"):
+		EventBus.card_pressed.emit(self)
 
 
 # caster : premier personnage sélectionné ; mobilized : tous les personnages

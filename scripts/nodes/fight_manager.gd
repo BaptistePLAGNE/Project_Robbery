@@ -45,6 +45,7 @@ var state: CombatState = CombatState.PLAYER_TURN
 func _ready() -> void:
 	EventBus.card_pressed.connect(_on_card_pressed)
 	EventBus.character_pressed.connect(_on_character_pressed)
+	EventBus.character_deselect_pressed.connect(_on_character_deselect_pressed)
 	EventBus.enemy_pressed.connect(_on_enemy_pressed)
 	EventBus.end_turn_pressed.connect(_on_end_turn_pressed)
 	selection.changed.connect(_update_selection_hint)
@@ -52,6 +53,7 @@ func _ready() -> void:
 
 	_spawn_enemies(encounter_id)
 	_spawn_team(team_id)
+	_plan_enemy_targets()
 	combat_ui.hand.setup_deck(deck_id)
 	_refill_hand()
 
@@ -131,16 +133,39 @@ func _on_card_pressed(card: Card) -> void:
 	selection.toggle_card(card)
 
 
-# Ajoute ou retire le personnage de la sélection (plusieurs personnages
-# peuvent être mobilisés pour une carte).
+# Clic sur un personnage : joue la carte s'il en est la cible (carte SELF,
+# ALLY ou ALL_ALLIES avec une sélection complète), sinon l'ajoute à la
+# sélection ou l'en retire (plusieurs personnages peuvent être mobilisés).
 func _on_character_pressed(character: Character) -> void:
 	if state != CombatState.PLAYER_TURN:
 		return
-	# Carte « soi-même » : cliquer sur le lanceur la joue.
-	if selection.is_self_play_click(character):
-		_play_selected_card([character])
+	if selection.is_target_click(character):
+		_play_selected_card(_get_ally_targets(character))
+		return
+	# Un personnage déjà mobilisé ce tour ne peut plus payer de carte.
+	if not character.available:
 		return
 	selection.toggle_character(character)
+
+
+# Clic droit sur un personnage : il quitte la sélection.
+func _on_character_deselect_pressed(character: Character) -> void:
+	if state != CombatState.PLAYER_TURN:
+		return
+	selection.remove_character(character)
+
+
+# Cibles d'une carte alliée selon son target_type (clicked = personnage cliqué).
+func _get_ally_targets(clicked: Character) -> Array[Combatant]:
+	var targets: Array[Combatant] = []
+	match selection.card.data.target_type:
+		CardData.TargetType.SELF:
+			targets.append(selection.get_caster())
+		CardData.TargetType.ALLY:
+			targets.append(clicked)
+		CardData.TargetType.ALL_ALLIES:
+			targets.assign(_get_alive_characters())
+	return targets
 
 
 # Clic sur un ennemi : joue la carte si elle vise un ou tous les ennemis.
@@ -154,7 +179,8 @@ func _on_enemy_pressed(enemy: Enemy) -> void:
 		CardData.TargetType.ALL_ENEMIES:
 			targets.assign(_get_alive_enemies())
 		_:
-			# Carte « soi-même » : elle se joue en cliquant sur le lanceur.
+			# Cartes SELF / ALLY / ALL_ALLIES : elles se jouent en cliquant
+			# sur un personnage.
 			return
 	_play_selected_card(targets)
 
@@ -196,14 +222,18 @@ func _on_end_turn_pressed() -> void:
 # --- Tours ---
 
 
-# Chaque ennemi vivant joue son action sur un personnage vivant au hasard.
+# Chaque ennemi vivant joue son action sur la cible qu'il a annoncée.
 func _play_enemy_turn() -> void:
 	for enemy in _get_alive_enemies():
 		var alive_characters: Array[Character] = _get_alive_characters()
 		# Équipe entièrement morte : les ennemis restants ne jouent pas.
 		if alive_characters.is_empty():
 			break
-		enemy.execute_turn(Rng.pick(alive_characters))
+		# Cible annoncée ; si elle est morte entre-temps, une autre au hasard.
+		var target: Combatant = enemy.planned_target
+		if target == null or not is_instance_valid(target) or not target.is_alive:
+			target = Rng.pick(alive_characters)
+		enemy.execute_turn(target)
 		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
 
 
@@ -215,8 +245,20 @@ func _start_player_turn() -> void:
 	for character in _get_alive_characters():
 		character.set_available(true)
 		character.reset_shield()
+	_plan_enemy_targets()
 	_update_energy()
 	_set_state(CombatState.PLAYER_TURN)
+
+
+# Chaque ennemi dont l'action vise un personnage en tire un au hasard parmi
+# les vivants et l'annonce dans son intention : le joueur sait qui protéger.
+func _plan_enemy_targets() -> void:
+	var alive_characters: Array[Character] = _get_alive_characters()
+	for enemy in _get_alive_enemies():
+		var target: Character = null
+		if enemy.needs_target():
+			target = Rng.pick(alive_characters)
+		enemy.set_planned_target(target)
 
 
 # Complète la main jusqu'à HAND_SIZE (moins si pioche et défausse sont vides).
@@ -249,10 +291,10 @@ func _test_end_fight() -> bool:
 	var result: CombatState
 	if _get_alive_characters().is_empty():
 		result = CombatState.DEFEAT
-		end_fight_label.set_text("LOSS")
+		end_fight_label.set_text(tr("DÉFAITE"))
 	elif _get_alive_enemies().is_empty():
 		result = CombatState.VICTORY
-		end_fight_label.set_text("VICTORY")
+		end_fight_label.set_text(tr("VICTOIRE"))
 	else:
 		return false
 	_set_state(result)

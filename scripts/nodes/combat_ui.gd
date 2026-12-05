@@ -19,7 +19,7 @@ func _on_piles_changed(draw_count: int, discard_count: int) -> void:
 
 # Énergie = nombre de personnages encore disponibles ce tour.
 func update_energy(available: int, total: int) -> void:
-	energy_label.set_text("Énergie : %d / %d" % [available, total])
+	energy_label.set_text(tr("Énergie : %d / %d") % [available, total])
 
 
 # Message d'aide non bloquant, en rouge en haut au centre. Texte vide = masqué.

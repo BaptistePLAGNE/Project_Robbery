@@ -9,4 +9,4 @@ func apply(_source: Combatant, receiver: Combatant) -> void:
 
 
 func describe(_source: Combatant) -> String:
-	return "Débuff -%d" % value
+	return tr("Malus d'attaque -%d") % value
