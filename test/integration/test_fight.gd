@@ -1,10 +1,10 @@
-# Tests d'intégration : un combat complet (FightManager.tscn) piloté par les
+# Tests d'intégration : un combat complet (fight_manager.tscn) piloté par les
 # signaux d'entrée de l'EventBus, comme le feraient les clics du joueur.
 # Rencontre « act1_easy_1 » : un gobelin (30 PV, attaque 10) ; deck de
 # pistolets (15 dégâts, coût 1) ; équipe de 3 personnages.
 extends GutTest
 
-const FIGHT_SCENE: PackedScene = preload("res://scenes/FightManager.tscn")
+const FIGHT_SCENE: PackedScene = preload("res://scenes/fight_manager.tscn")
 const SEED: int = 1234
 
 var fight: FightManager

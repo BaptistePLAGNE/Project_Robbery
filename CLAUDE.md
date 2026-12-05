@@ -32,24 +32,24 @@ Projet solo. Jeu de cartes 2D au tour par tour, de type *deckbuilder roguelike*.
 - **Tests automatisés avec GUT 9.6.1** (addon `addons/gut/`, versionné ; la 9.7 vise Godot 4.7). Plugin activé dans `project.godot` (panneau GUT en bas de l'éditeur). Configuration : `.gutconfig.json` (dossier `res://test/`, sous-dossiers inclus, préfixe `test_`). Voir « Tests » ci-dessous.
 - **Style vérifié par gdtoolkit 4.5** (`gdlint` et `gdformat`, outils Python installés avec `pip install --user gdtoolkit==4.5.0`). Configuration de `gdlint` : `gdlintrc` (seulement ce qui diffère des défauts : `addons/` exclu). Voir « Conventions ».
 - **CI GitHub Actions** (`.github/workflows/ci.yml`), à chaque pull request et à chaque push sur `main` : job **Style** (`gdformat --check scripts test`, `gdlint .`) et job **Tests GUT** (Godot 4.6.2 Linux téléchargé depuis `godotengine/godot-builds`, empreinte SHA-512 vérifiée, `--import` puis les tests). Versions fixées en haut du fichier (`GODOT_VERSION`, `GDTOOLKIT_VERSION`) : les changer en même temps que la version locale. La CI tourne sous **Linux, sensible à la casse** : un chemin `res://` dont les majuscules diffèrent du vrai fichier marche sous Windows mais échoue en CI.
-- Lancement : ouvrir `project.godot` dans l'éditeur Godot 4.6 et lancer (F5). Scène principale : `scenes/FightManager.tscn`.
+- Lancement : ouvrir `project.godot` dans l'éditeur Godot 4.6 et lancer (F5). Scène principale : `scenes/fight_manager.tscn`.
   En ligne de commande (si Godot est installé) : `godot --path . ` ou vérification de parsing : `godot --headless --path . --quit`.
 
 ## Arborescence
 
 ```
 project.godot            Config moteur + autoloads
-scenes/                  Scènes .tscn (+ shader Character.gdshader)
-scripts/Nodes/           Scripts attachés aux nœuds des scènes (FightManager, PlayerSelection, CombatUI, HandManager, CardUI, CardPile, Combatant, Enemy, character)
-scripts/Autoload/        Singletons : EventBus, Rng, CardDatabase, EnemyDatabase, CharacterDatabase
-scripts/Ressources/      Classes Resource de données (CardData, EnemyData, CharacterData) ; `Effects/` : Effect et ses sous-classes
-Ressources/Cards/        Instances .tres de cartes (ex. Pistol.tres)
-Ressources/Enemies/      Instances .tres d'ennemis (ex. Gobelin.tres)
-Ressources/Characters/   Instances .tres de personnages jouables (Brain, Muscle, Driver)
-sprite/                  Assets graphiques (pack craftpix « desert enemy » + UI)
+scenes/                  Scènes .tscn (+ shader character.gdshader)
+scripts/nodes/           Scripts attachés aux nœuds des scènes (fight_manager, player_selection, combat_ui, hand_manager, card_ui, card_pile, combatant, enemy, character)
+scripts/autoload/        Singletons (fichiers event_bus, rng, card_database, enemy_database, character_database ; nœuds EventBus, Rng…)
+scripts/resources/      Classes Resource de données (card_data, enemy_data, character_data) ; `effects/` : effect et ses sous-classes
+resources/cards/        Instances .tres de cartes (ex. pistol.tres)
+resources/enemies/      Instances .tres d'ennemis (ex. goblin.tres)
+resources/characters/   Instances .tres de personnages jouables (brain, muscle, driver)
+sprite/                  Assets graphiques : nos images (snake_case) + pack craftpix « desert enemy » (placeholder tiers, noms d'origine conservés)
 addons/gut/              Addon GUT (tests), copie de la version officielle : ne pas modifier
 test/unit/               Tests unitaires GUT (une classe ou un autoload par fichier)
-test/integration/        Tests d'intégration GUT (combat complet, FightManager.tscn)
+test/integration/        Tests d'intégration GUT (combat complet, fight_manager.tscn)
 .gutconfig.json          Configuration de GUT (ligne de commande et panneau de l'éditeur)
 gdlintrc                 Configuration de gdlint (addons/ exclu)
 .github/workflows/ci.yml CI GitHub Actions (style + tests GUT)
@@ -59,8 +59,8 @@ gdlintrc                 Configuration de gdlint (addons/ exclu)
 
 - **Lancer les tests** : dans l'éditeur, panneau **GUT** (en bas) → *Run All*. En ligne de commande : `godot --headless --path . -s addons/gut/gut_cmdln.gd` (code de sortie 0 si tout passe, 1 sinon).
 - **Écrire un test** : un fichier `test_<sujet>.gd` dans `test/unit/` (une classe isolée) ou `test/integration/` (scène complète), qui `extends GutTest` ; chaque fonction `test_...()` est un test. Nœuds créés avec `add_child_autofree()` (libérés après chaque test). Les autoloads (`Rng`, bases de données, `EventBus`) sont disponibles comme en jeu.
-- **Combattants** : instancier `Character.tscn` (les labels `$HP/HPLabel` et `$ShieldLabel` sont obligatoires) puis `init_character()` avec une `CharacterData.new()`.
-- **Combat complet** (`test_fight.gd`) : instancier `FightManager.tscn` **en branchant `fight_end`** (sinon la fin du combat ferme le jeu, donc les tests), fixer la graine (`Rng.start_run()`), puis simuler les clics en émettant les signaux de l'`EventBus` ; attendre avec `wait_process_frames()` / `wait_seconds()` (délais `ENEMY_ACTION_DELAY`, `END_FIGHT_DELAY`).
+- **Combattants** : instancier `character.tscn` (les labels `$HP/HPLabel` et `$ShieldLabel` sont obligatoires) puis `init_character()` avec une `CharacterData.new()`.
+- **Combat complet** (`test_fight.gd`) : instancier `fight_manager.tscn` **en branchant `fight_end`** (sinon la fin du combat ferme le jeu, donc les tests), fixer la graine (`Rng.start_run()`), puis simuler les clics en émettant les signaux de l'`EventBus` ; attendre avec `wait_process_frames()` / `wait_seconds()` (délais `ENEMY_ACTION_DELAY`, `END_FIGHT_DELAY`).
 - **Erreurs attendues** : un `push_error` voulu se vérifie avec `assert_push_error("texte")`, sinon GUT le compte comme un échec.
 
 
@@ -68,45 +68,45 @@ gdlintrc                 Configuration de gdlint (addons/ exclu)
 
 ### Arbre de scènes du combat
 ```
-FightManager (Node2D, FightManager.gd, class_name FightManager)  ← scène principale, orchestre le combat
+FightManager (Node2D, fight_manager.gd, class_name FightManager)  ← scène principale, orchestre le combat
 ├── UI (CanvasLayer)     ← toute l'interface, dessinée au-dessus du monde, ancrée sur l'écran
-│   ├── CombatUI (Control plein écran, CombatUI.gd, class_name CombatUI ; mouse_filter Ignore)
+│   ├── CombatUI (Control plein écran, combat_ui.gd, class_name CombatUI ; mouse_filter Ignore)
 │   │   ├── EndTurnButton
-│   │   ├── HandManager (HBoxContainer, HandManager.gd)  ← contient les CardUI
+│   │   ├── HandManager (HBoxContainer, hand_manager.gd)  ← contient les CardUI
 │   │   ├── EnergyLabel      ← « Énergie : disponibles / vivants », via CombatUI.update_energy()
-│   │   ├── DrawPile    (Control, CardPile.gd)  pioche face cachée, en bas à gauche
-│   │   ├── DiscardPile (Control, CardPile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
+│   │   ├── DrawPile    (Control, card_pile.gd)  pioche face cachée, en bas à gauche
+│   │   ├── DiscardPile (Control, card_pile.gd)  défausse face cachée, en bas à droite (au-dessus du bouton)
 │   │   └── SelectionHint (Label)  message rouge non bloquant, en haut au centre, via CombatUI.set_selection_hint()
 │   └── EndFightLabel  ← résultat (VICTORY / LOSS), plein écran et centré, au-dessus de CombatUI
-├── EnemyContainer      ← instances de Enemy.tscn (Enemy hérite de Combatant)
-├── CharacterContainer  ← instances de Character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
+├── EnemyContainer      ← instances de enemy.tscn (Enemy hérite de Combatant)
+├── CharacterContainer  ← instances de character.tscn (une par CharacterData de l'équipe ; Character hérite de Combatant)
 ├── EnemySpawnPoints (5) / CharacterSpawnPoints (3)
 ├── CharacterSelectedPin   ← modèle caché, dupliqué pour chaque personnage sélectionné
-└── PlayerSelection (Node, PlayerSelection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
+└── PlayerSelection (Node, player_selection.gd)  ← carte + personnages sélectionnés, pins, message d'aide
 ```
 Le monde (combattants, pins, fond) reste sous le `Node2D` ; l'interface est sous le `CanvasLayer` `UI`, dont les `Control` s'ancrent sur la taille de l'écran (pas de largeur en dur). Les `Control` plein écran (`CombatUI`, `EndFightLabel`) ont `mouse_filter = Ignore` pour laisser passer les clics vers les `Area2D` des combattants.
 
 ### Arbre de la main de jeu
 ```
-HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
+HandManager (HBoxContainer « Hand », hand_manager.gd, scenes/hand_manager.tscn)
 │   alignment = center ; placé dans le tiers bas de l'écran par CombatUI
 │   class_name HandManager ; CombatUI y accède par sa variable `hand`
 │   signal sort_children → _on_sort_children() → card.on_hand_sorted() sur chaque carte
 │   draw_pile / discard_pile : Array[CardData] (données, pas de nœuds)
-└── Card × N (Control, CardUI.gd, scenes/CardUI.tscn)  ← instanciées par draw_card()
-    ├── CardBase         (TextureRect)  fond de carte (s-l400.jpg)
+└── Card × N (Control, card_ui.gd, scenes/card_ui.tscn)  ← instanciées par draw_card()
+    ├── CardBase         (TextureRect)  fond de carte (s_l400.jpg)
     ├── CostBaseSprite    (TextureRect)  pastille de coût (mana.png)
     ├── ValueBaseSprite   (TextureRect)  pastille de valeur (mana.png)
-    ├── CardImage         (TextureRect)  ← CardData.texture (Web-700.png par défaut)
+    ├── CardImage         (TextureRect)  ← CardData.texture (web_700.png par défaut)
     ├── CostLabel         (Label)        ← CardData.cost_value (centré sur sa pastille, sans retour à la ligne)
     ├── CardLabel         (Label)        ← CardData.name
     ├── ValueLabel        (Label)        ← CardData.get_display_value() (idem)
     └── CardDescription   (Label)        ← CardData.description
 ```
 
-**`HandManager.gd`**
+**`hand_manager.gd`**
 - `setup_deck(deck_id)` : remplit `draw_pile` avec `CardDatabase.get_deck(deck_id)`, la mélange (`Rng.shuffle()`) et vide la défausse. Appelé par `FightManager._ready()` avec `deck_id` (`"starter"`) (provisoire : le deck viendra du `World_Manager`, voir « Architecture prévue »).
-- `draw_card() -> bool` : prend la carte du dessus de la pioche, instancie `CardUI.tscn`, l'ajoute à la main et recalcule l'espacement. Pioche vide → la défausse est remélangée dans la pioche. Renvoie `false` si pioche et défausse sont vides.
+- `draw_card() -> bool` : prend la carte du dessus de la pioche, instancie `card_ui.tscn`, l'ajoute à la main et recalcule l'espacement. Pioche vide → la défausse est remélangée dans la pioche. Renvoie `false` si pioche et défausse sont vides.
 - `_on_card_played(card_data)` (sur le signal `played` de chaque carte, connecté dans `draw_card()`) : ajoute la carte jouée à la défausse.
 - `show_selected(card)` (appelé par `FightManager` sur `PlayerSelection.card_changed`) : appelle `set_selected()` sur chaque carte de la main (`true` pour la carte donnée, `false` pour les autres ; `null` = aucune).
 - **La main n'a pas de liste propre** : ce sont les nœuds `Card` enfants du `HandManager`. Une carte jouée se détruit elle-même (`queue_free()` dans `Card.execute_card()`) et sort donc de la main automatiquement ; seule sa `CardData` part dans la défausse.
@@ -114,9 +114,9 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 - `_update_separation()` : si la largeur totale des cartes dépasse `max_width_ratio` (2/3, `@export`) de la largeur du viewport, applique une séparation négative pour les faire se chevaucher ; sinon `default_separation` (4 px, `@export`). La largeur d'une carte est mesurée une seule fois par `_get_card_width()` (instance temporaire aussitôt libérée), puis mise en cache.
 - `_on_sort_children()` : à chaque réagencement du conteneur, appelle `on_hand_sorted()` sur chaque carte pour qu'elle mémorise sa position de repos.
 
-**`CardPile.gd` (classe `CardPile`)** : affichage d'une pile face cachée (pioche ou défausse). `set_count(n)` dessine jusqu'à `max_layers` couches décalées de `layer_offset` pour donner du volume, un contour estompé si la pile est vide, et un label « Pioche : n ». Le dos de carte est un placeholder (`Panel` + `StyleBoxFlat`, couleurs exportées), construit par code. `CombatUI` met les deux piles à jour sur le signal `HandManager.piles_changed`, émis à chaque `setup_deck()`, `draw_card()` et carte défaussée.
+**`card_pile.gd` (classe `CardPile`)** : affichage d'une pile face cachée (pioche ou défausse). `set_count(n)` dessine jusqu'à `max_layers` couches décalées de `layer_offset` pour donner du volume, un contour estompé si la pile est vide, et un label « Pioche : n ». Le dos de carte est un placeholder (`Panel` + `StyleBoxFlat`, couleurs exportées), construit par code. `CombatUI` met les deux piles à jour sur le signal `HandManager.piles_changed`, émis à chaque `setup_deck()`, `draw_card()` et carte défaussée.
 
-**`CardUI.gd` (classe `Card`)** : comportement d'une carte dans la main.
+**`card_ui.gd` (classe `Card`)** : comportement d'une carte dans la main.
 - `on_hand_sorted()` (appelé par la main) → mémorise `x_position_base` / `y_position_base` (position de repos), sauf pendant la sélection (carte hors de la main). Si la main l'a déplacée (une carte est sortie ou revenue, l'espacement a changé), elle repart de sa position affichée à l'image précédente (`_displayed_position`, mémorisée dans `_process()` hors sélection) et **glisse** vers sa nouvelle place au lieu de s'y téléporter ; une carte qui vient d'être piochée (`_has_rest_position` faux) apparaît directement à sa place. Si elle est survolée (`is_hovered`) ou en cours d'animation, elle relance aussi son animation vers la nouvelle position (`_animate_to_rest()`) : sinon son tween, qui visait l'ancienne position, écraserait le rangement de la main.
 - Pivot au centre (`set_pivot_offset_ratio(0.5, 0.5)` dans `init_card()`) : survol et sélection agrandissent la carte autour de son centre.
 - `_animate_to(scale, position)` : **un seul tween à la fois**, le précédent est arrêté (`kill()`).
@@ -136,22 +136,22 @@ HandManager (HBoxContainer « Hand », HandManager.gd, scenes/HandManager.tscn)
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF` : décide du clic qui joue la carte), `texture`, `effects: Array[Effect]` ; `get_display_value()` renvoie la `value` du premier effet (valeur affichée sur la carte).
-- `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`Enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[Effect]` (une action = un seul effet ; sa cible `TARGET` est un personnage vivant tiré au hasard) ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
-- `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `Character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data)` l'applique au nœud.
-- **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `IntentIcon` / `IntentLabel` sont dans `Enemy.tscn` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
-- **Effets** (`scripts/Ressources/Effects/`, pattern Strategy) : `Effect` (classe de base, `Resource`) porte `value`, `icon` et `recipient` ; chaque sous-classe redéfinit `apply(source, receiver)` et `describe(source)` (texte de l'intention ennemie) :
+- `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[Effect]` (une action = un seul effet ; sa cible `TARGET` est un personnage vivant tiré au hasard) ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
+- `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data)` l'applique au nœud.
+- **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une. Les nœuds `IntentIcon` / `IntentLabel` sont dans `enemy.tscn` ; mis à jour à chaque `plan_next_turn()` et à chaque buff/debuff.
+- **Effets** (`scripts/resources/effects/`, pattern Strategy) : `Effect` (classe de base, `Resource`) porte `value`, `icon` et `recipient` ; chaque sous-classe redéfinit `apply(source, receiver)` et `describe(source)` (texte de l'intention ennemie) :
   - `DamageEffect` : `max(0, value + source.attack_modifier)` dégâts (`get_damage()`) ; défaut `TARGET` ;
   - `ShieldEffect` : `defend(value)` ; défaut `CASTER` ;
   - `BuffEffect` : `apply_buff(value)` ; défaut `CASTER` ;
   - `DebuffEffect` : `apply_debuff(value)` ; défaut `TARGET`.
   `recipient` (enum `Effect.Recipient`) choisit qui reçoit l'effet : `TARGET` (les cibles de la carte), `CASTER` (le lanceur), `MOBILIZED` (tous les personnages mobilisés ; pour un ennemi, lui-même) ou `DEFAULT` (le défaut de la sous-classe, via `_default_recipient()`). `DEFAULT` existe parce que Godot n'écrit pas dans le `.tres` une valeur égale au défaut du script : un défaut changé dans `_init()` serait perdu au rechargement. `execute(caster, mobilized, targets)` applique l'effet à chaque destinataire (`get_receivers()`) encore en vie.
 
-**Classe de base `Combatant`** (`scripts/Nodes/Combatant.gd`, `extends Node2D`) : `Character` et `Enemy` en héritent. Elle porte `max_hp`, `current_hp`, `current_shield`, `attack_modifier`, `is_alive` et les méthodes appelées par les effets (`Effect.apply()`) : `take_damage`, `defend`, `reset_shield`, `apply_buff`, `apply_debuff`. `setup_stats(max_hp)` initialise le tout (appelé par `init_character` / `init_enemy`).
+**Classe de base `Combatant`** (`scripts/nodes/combatant.gd`, `extends Node2D`) : `Character` et `Enemy` en héritent. Elle porte `max_hp`, `current_hp`, `current_shield`, `attack_modifier`, `is_alive` et les méthodes appelées par les effets (`Effect.apply()`) : `take_damage`, `defend`, `reset_shield`, `apply_buff`, `apply_debuff`. `setup_stats(max_hp)` initialise le tout (appelé par `init_character` / `init_enemy`).
 - **Signaux, pas d'affichage dans la logique** : `hp_changed(current_hp, max_hp)`, `shield_changed(current_shield)`, `attack_modifier_changed(attack_modifier)`, `died(combatant)`. `Combatant._ready()` branche les deux premiers sur `$HP/HPLabel` (le nombre de PV seul) et `$ShieldLabel` : ces deux nœuds sont donc obligatoires dans toute scène de combattant. `Enemy` se branche sur `attack_modifier_changed` pour mettre à jour son intention. Une sous-classe qui redéfinit `_ready()` doit appeler `super()`.
 - **Mort** : `take_damage` bloque les PV à 0 et appelle `_die()` : `is_alive = false`, `died` émis une seule fois, puis `queue_free()` (le combattant disparaît du plateau). Pour savoir qui est vivant, tester `is_alive` (jamais `is_queued_for_deletion()`) : c'est ce que font `FightManager._get_alive_characters()` / `_get_alive_enemies()`.
 - `Character` ajoute `available` et `set_available(bool)` (qui grise le sprite via le shader) ; `Enemy` ajoute l'intention et `execute_turn(target: Combatant)`.
 
-**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._start_player_turn()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `Character.tscn` / `Enemy.tscn`, « Bouclier : N », mis à jour sur le signal `shield_changed`).
+**Bouclier** : `current_shield` (personnages et ennemis) absorbe les dégâts avant les PV ; `defend()` l'augmente. Le bouclier des **personnages disparaît au début de chaque tour du joueur** (`Character.reset_shield()`, appelé par `FightManager._start_player_turn()` après le tour ennemi) : un bouclier posé pendant le tour du joueur protège donc pendant le tour ennemi qui suit. Symétriquement, le bouclier d'un **ennemi disparaît au début de son tour** (`Enemy.reset_shield()`, appelé au début d'`Enemy.execute_turn()`, avant son action) : un bouclier posé par un ennemi protège pendant le tour du joueur qui suit. Il est affiché en bleu sous chaque combattant (nœud `ShieldLabel` de `character.tscn` / `enemy.tscn`, « Bouclier : N », mis à jour sur le signal `shield_changed`).
 
 **Buffs / debuffs** : chaque combattant a un `attack_modifier` propre à son instance (jamais stocké dans la ressource `EnemyData`, partagée entre ennemis du même type). `apply_buff` l'augmente, `apply_debuff` le diminue ; il reste actif tout le combat. Un `DamageEffect` inflige `max(0, value + source.attack_modifier)`.
 
@@ -173,23 +173,23 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 4. Bouton fin de tour → `end_turn_pressed` → passage en `ENEMY_TURN` (bouton grisé, clics ignorés) → sélection vidée → `_play_enemy_turn()` (chaque ennemi perd son bouclier puis joue son action, par exemple attaque un personnage vivant aléatoire, via `_get_alive_characters()`, 0,5 s entre chaque ; la boucle s'arrête si toute l'équipe est morte), test de fin de combat (en cas de défaite, on s'arrête là), puis `_start_player_turn()` : main re-complétée à `HAND_SIZE` depuis la pioche, personnages réactivés et boucliers des personnages remis à zéro, énergie mise à jour, retour en `PLAYER_TURN`.
 
 ### Ajouter du contenu
-- **Nouvelle carte** : créer un `.tres` de type `CardData` dans `Ressources/Cards/` avec un **`id` unique en snake_case** (avec ses effets en sous-ressources, chacun avec son `recipient`, et son `target_type`), l'ajouter à `CardDatabase.CARD_LIST`, puis à des decks de `STARTER_DECKS`. Lancer le jeu : `_validate()` signale les oublis.
-- **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `Ressources/Enemies/` avec un `id` unique, l'ajouter à `EnemyDatabase.ENEMY_LIST`, puis le référencer dans `ENCOUNTER_GROUPS`.
-- **Nouveau personnage** : créer un `.tres` `CharacterData` dans `Ressources/Characters/` avec un `id` unique, l'ajouter à `CharacterDatabase.CHARACTER_LIST`, puis à une équipe de `TEAMS`.
+- **Nouvelle carte** : créer un `.tres` de type `CardData` dans `resources/cards/` avec un **`id` unique en snake_case** (avec ses effets en sous-ressources, chacun avec son `recipient`, et son `target_type`), l'ajouter à `CardDatabase.CARD_LIST`, puis à des decks de `STARTER_DECKS`. Lancer le jeu : `_validate()` signale les oublis.
+- **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `resources/enemies/` avec un `id` unique, l'ajouter à `EnemyDatabase.ENEMY_LIST`, puis le référencer dans `ENCOUNTER_GROUPS`.
+- **Nouveau personnage** : créer un `.tres` `CharacterData` dans `resources/characters/` avec un `id` unique, l'ajouter à `CharacterDatabase.CHARACTER_LIST`, puis à une équipe de `TEAMS`.
 - **Hasard** : toujours via l'autoload `Rng` (voir ci-dessus), pour que la graine rende la partie reproductible.
-- **Nouvel effet** : créer une sous-classe d'`Effect` dans `scripts/Ressources/Effects/` qui redéfinit `apply()`, `describe()` et, si besoin, `_default_recipient()`. Si l'effet demande une nouvelle capacité aux combattants, l'ajouter dans `Combatant`.
+- **Nouvel effet** : créer une sous-classe d'`Effect` dans `scripts/resources/effects/` qui redéfinit `apply()`, `describe()` et, si besoin, `_default_recipient()`. Si l'effet demande une nouvelle capacité aux combattants, l'ajouter dans `Combatant`.
 
 ## Conventions
 
 - Langue : commentaires et messages de commit **en français** ; identifiants de code en anglais.
-- Nommage (guide de style GDScript) : `class_name` et **noms de nœuds** en PascalCase (`EnemySpawnPoint1`, `EndFightLabel`) ; fonctions, variables et propriétés exportées en `snake_case` ; constantes en MAJUSCULES. Fichiers et dossiers en snake_case (renommage prévu, voir la feuille de route).
+- Nommage (guide de style GDScript) : `class_name` et **noms de nœuds** en PascalCase (`EnemySpawnPoint1`, `EndFightLabel`) ; fonctions, variables et propriétés exportées en `snake_case` ; constantes en MAJUSCULES. **Fichiers et dossiers en snake_case** : un script porte le nom de sa classe (`fight_manager.gd` ↔ `class_name FightManager`), une scène celui de son script racine (`fight_manager.tscn`), une ressource celui de son `id` (`goblin.tres` ↔ `id = "goblin"`). Exceptions : le code et les assets tiers (`addons/`, pack craftpix dans `sprite/`), laissés tels quels.
 - **Pas de nombre magique** : une valeur de réglage devient un `@export` (à ajuster dans l'inspecteur) ou une `const` nommée en MAJUSCULES ; un nœud fixe se place dans la scène plutôt que d'être créé par code.
 - **Typage statique obligatoire** (`var x: int`, `-> void`, `Array[CardData]`, `Dictionary[String, CardData]`, variables de boucle sur un tableau non typé, retour des lambdas) : l'avertissement `untyped_declaration` est activé dans `project.godot` (section `[debug]`), l'éditeur signale tout oubli.
 - Nœuds référencés par `@onready var ... = $Chemin` ; les signaux d'éditeur sont connectés dans les `.tscn` (`_on_<node>_<signal>`).
 - Communication : « appeler vers le bas, signaler vers le haut » (un parent appelle les méthodes de ses enfants, un enfant émet des signaux que son parent écoute) ; **`EventBus`** seulement pour les événements d'entrée émis loin de celui qui les traite. Jamais de signal utilisé comme un ordre.
 - Les fichiers `.uid` et `.import` sont versionnés : toujours les committer avec leur fichier source. Ne pas éditer à la main les `uid://` dans les `.tscn`/`.tres`.
 - Préférer modifier les scènes `.tscn` via l'éditeur Godot ; une édition texte doit rester minimale et préserver les `uid`/`unique_id`.
-- Rangement des scripts : `scripts/Nodes/` pour les scripts attachés à des nœuds, `scripts/Autoload/` pour les singletons, `scripts/Ressources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge).
+- Rangement des scripts : `scripts/nodes/` pour les scripts attachés à des nœuds, `scripts/autoload/` pour les singletons, `scripts/resources/` pour les classes `Resource`. Pas de script directement à la racine de `scripts/`. Pour déplacer un script, déplacer aussi son `.gd.uid` et mettre à jour le `path` des `ext_resource` qui le référencent (ou le faire depuis l'éditeur Godot, qui s'en charge pour les scènes et ressources). **Attention, deux pièges** : l'éditeur ne met **pas** à jour les chemins écrits dans les scripts (`preload("res://...")`, chemins d'autoload dans `project.godot`) : les chercher avec `git grep "res://ancien"` ; et sous Windows, git ignore un changement de **casse seule** (`Enemy.gd` → `enemy.gd`) : renommer avec `git mv` en deux temps (`git mv Enemy.gd tmp.gd` puis `git mv tmp.gd enemy.gd`), sinon le dépôt garde l'ancien nom et la CI (Linux) échoue.
 - **Style vérifié par les outils** : `gdformat` met en forme (indentation, espaces autour des opérateurs, **deux lignes vides entre les fonctions**, lignes de 100 caractères au plus) et `gdlint` vérifie les noms et **l'ordre des déclarations** du guide officiel : `signal`, `enum`, `const`, `@export var`, `var` publiques, `var _privées`, puis `@onready var`, puis les fonctions. Avant chaque commit, depuis la racine du projet : `gdformat scripts test` puis `gdlint .` (doit afficher « Success: no problems found ») ; `gdformat --check scripts test` vérifie sans modifier. Ne jamais lancer `gdformat` sur `addons/` (code tiers). **Sous Windows, `gdformat` réécrit les fichiers en CRLF** : `.gitattributes` les remet en LF au commit, mais la copie de travail reste en CRLF jusque-là (Git affiche un avertissement) ; pour la remettre en LF tout de suite : `git add` puis `git checkout -- <fichiers>`.
 - **Fins de ligne LF** partout, imposées par `.gitattributes` (`* text=auto eol=lf`, images et `.psd` en binaire) et `.editorconfig` : indépendant du réglage `core.autocrlf` de la machine.
 - Ne jamais versionner `.godot/` (cache de l'éditeur) ni les fichiers `*.tmp` (sauvegardes temporaires de l'éditeur) : ils sont dans `.gitignore`.
@@ -217,8 +217,8 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 3. **Architecture** (branche `refactor/architecture`, **fait**, fusionné) : classe de base `Combatant` (**fait**), effets extensibles (**fait**), découpage de `FightManager` (**fait**), EventBus (**fait**), RNG avec graine (**fait**), `CanvasLayer` (**fait**), bases de données (**fait**).
 4. **Conventions et outillage**, en trois PR :
    - **Conventions dans le code** (branche `chore/conventions`, **fait**, fusionné) : `.gitattributes` (**fait**), code mort (**fait**), typage et avertissements (**fait**), nombres magiques (**fait**), noms de variables et de nœuds (**fait**).
-   - **Outillage** (branche `chore/tooling`, **fait**, PR à valider) : tests automatisés avec **GUT** (**fait** : 40 tests unitaires et d'intégration), `gdlint` / `gdformat` (**fait**), CI GitHub Actions (**fait**).
-   - **Renommage des fichiers et dossiers en snake_case** (choisi, convention du guide officiel), fait par le propriétaire dans l'éditeur Godot (qui met à jour les références), à partir d'une liste préparée.
+   - **Outillage** (branche `chore/tooling`, **fait**, fusionné) : tests automatisés avec **GUT** (**fait** : 40 tests unitaires et d'intégration), `gdlint` / `gdformat` (**fait**), CI GitHub Actions (**fait**).
+   - **Renommage des fichiers et dossiers en snake_case** (branche `chore/snake-case-files`, **fait**, PR à valider) : fait avec `git mv` plutôt que dans l'éditeur (casse seule ignorée par git sous Windows, `preload` non mis à jour par l'éditeur) ; `Ressources/` devient `resources/` ; pack craftpix laissé tel quel.
 5. Ensuite seulement : **contenu** (nouvelles cartes, ennemis, actions de bouclier/buff/multi-personnages), puis `World_Manager`.
 
 **Décisions prises :**
@@ -248,7 +248,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 | Crit. | Point |
 |:---:|---|
 | 2 | **Cibles et affichage des effets** : `target_type` couvre `ENEMY` / `ALL_ENEMIES` / `SELF`, pas encore « un allié » ni « toute l'équipe » (reporté à l'ajout de contenu : règle de clic à décider). `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet. |
-| 1 | **Nommage des fichiers et dossiers** : casse mélangée (`character.gd` en minuscule, `FightManager.gd`, `Ressources/`, `Nodes/`, `Autoload/`, `sprite/`, `scenes/`) ; convention décidée : snake_case, renommage à faire dans l'éditeur Godot. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → une langue, et `tr()` pour préparer la traduction. |
 | 1 | **Entrées** : clic gauche testé en dur (`MOUSE_BUTTON_LEFT`) au lieu d'actions de l'Input Map ; pas d'annulation (clic droit). |
-| 1 | **Divers** : paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s-l400.jpg`, `Web-700.png`) à ne jamais publier dans une build. |
+| 1 | **Divers** : paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s_l400.jpg`, `web_700.png`) à ne jamais publier dans une build. |

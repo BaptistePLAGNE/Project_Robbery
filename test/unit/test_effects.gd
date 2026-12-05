@@ -2,7 +2,7 @@
 # choix des destinataires (recipient).
 extends GutTest
 
-const CHARACTER_SCENE: PackedScene = preload("res://scenes/Character.tscn")
+const CHARACTER_SCENE: PackedScene = preload("res://scenes/character.tscn")
 const MAX_HP: int = 50
 
 var caster: Character
