@@ -2,8 +2,8 @@
 # personnages disponibles, lanceur et message d'aide.
 extends GutTest
 
-const CHARACTER_SCENE: PackedScene = preload("res://scenes/Character.tscn")
-const CARD_SCENE: PackedScene = preload("res://scenes/CardUI.tscn")
+const CHARACTER_SCENE: PackedScene = preload("res://scenes/character.tscn")
+const CARD_SCENE: PackedScene = preload("res://scenes/card_ui.tscn")
 
 var selection: PlayerSelection
 var characters: Array[Character] = []

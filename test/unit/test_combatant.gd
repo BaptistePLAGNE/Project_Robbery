@@ -1,8 +1,8 @@
-# Tests de Combatant (via Character.tscn, qui fournit les labels obligatoires) :
+# Tests de Combatant (via character.tscn, qui fournit les labels obligatoires) :
 # PV, bouclier, modificateur d'attaque et mort.
 extends GutTest
 
-const CHARACTER_SCENE: PackedScene = preload("res://scenes/Character.tscn")
+const CHARACTER_SCENE: PackedScene = preload("res://scenes/character.tscn")
 const MAX_HP: int = 30
 
 var fighter: Character
