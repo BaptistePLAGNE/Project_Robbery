@@ -32,6 +32,8 @@ func test_les_ennemis_ont_des_actions() -> void:
 	for enemy: EnemyData in EnemyDatabase.enemies.values():
 		assert_false(enemy.possible_actions.is_empty(), enemy.id)
 		assert_gte(enemy.max_hp, 1, enemy.id)
+		for action: EnemyAction in enemy.possible_actions:
+			assert_false(action.effects.is_empty(), enemy.id)
 
 
 func test_equipe_de_depart() -> void:

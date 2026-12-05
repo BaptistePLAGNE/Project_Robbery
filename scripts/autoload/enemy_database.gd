@@ -50,16 +50,20 @@ func get_encounter(group_id: String) -> Array[EnemyData]:
 	return result
 
 
-# Vérifie le contenu : PV positifs, au moins une action non vide,
-# rencontres non vides, de taille autorisée, sans ennemi inconnu.
+# Vérifie le contenu : PV positifs, au moins une action, chaque action avec
+# au moins un effet non vide, rencontres non vides, de taille autorisée,
+# sans ennemi inconnu.
 func _validate() -> void:
 	for enemy: EnemyData in enemies.values():
 		if enemy.max_hp < 1:
 			push_error("EnemyDatabase : '%s' a %d PV max" % [enemy.id, enemy.max_hp])
 		if enemy.possible_actions.is_empty():
 			push_error("EnemyDatabase : '%s' n'a aucune action" % enemy.id)
-		if enemy.possible_actions.has(null):
-			push_error("EnemyDatabase : '%s' a une action vide" % enemy.id)
+		for action: EnemyAction in enemy.possible_actions:
+			if action == null or action.effects.is_empty():
+				push_error("EnemyDatabase : '%s' a une action sans effet" % enemy.id)
+			elif action.effects.has(null):
+				push_error("EnemyDatabase : '%s' a une action avec un effet vide" % enemy.id)
 	for group_id: String in ENCOUNTER_GROUPS:
 		var group: Array = ENCOUNTER_GROUPS[group_id]
 		if group.is_empty() or group.size() > MAX_ENEMIES_PER_ENCOUNTER:

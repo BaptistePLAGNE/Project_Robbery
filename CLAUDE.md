@@ -42,7 +42,7 @@ project.godot            Config moteur + autoloads
 scenes/                  Scènes .tscn (+ shader character.gdshader)
 scripts/nodes/           Scripts attachés aux nœuds des scènes (fight_manager, player_selection, combat_ui, hand_manager, card_ui, card_pile, combatant, enemy, character)
 scripts/autoload/        Singletons (fichiers event_bus, rng, card_database, enemy_database, character_database ; nœuds EventBus, Rng…)
-scripts/resources/      Classes Resource de données (card_data, enemy_data, character_data) ; `effects/` : effect et ses sous-classes
+scripts/resources/      Classes Resource de données (card_data, enemy_data, enemy_action, character_data) ; `effects/` : effect et ses sous-classes
 resources/cards/        Instances .tres de cartes (ex. pistol.tres)
 resources/enemies/      Instances .tres d'ennemis (ex. goblin.tres)
 resources/characters/   Instances .tres de personnages jouables (brain, muscle, driver)
@@ -130,13 +130,14 @@ HandManager (HBoxContainer « Hand », hand_manager.gd, scenes/hand_manager.tscn
 - **`Rng`** : générateur aléatoire central avec graine (`RandomNumberGenerator`). **Tout le hasard passe par lui** : `Rng.randi_range()`, `Rng.pick(array)`, `Rng.shuffle(array)` (Fisher-Yates) ; jamais `randi()`, `randi_range()` ni `Array.shuffle()`, qui utilisent le générateur global. La graine est tirée au hasard au lancement et affichée (« Graine de la partie : N ») ; pour rejouer une partie : `godot --path . -- --seed=N`. `start_run(seed)` (null = aléatoire) sera appelé par le `World_Manager` à chaque partie. Utilisé pour le mélange de la pioche (`HandManager`) et la cible des ennemis (`FightManager._plan_enemy_targets()`, et `_play_enemy_turn()` si la cible annoncée est morte).
 - **Bases de données** (`CardDatabase`, `EnemyDatabase`, `CharacterDatabase`) : même structure. Une liste constante de ressources (`CARD_LIST`, `ENEMY_LIST`, `CHARACTER_LIST`, en `preload`) est indexée au démarrage dans un dictionnaire typé (`cards: Dictionary[String, CardData]`, `enemies`, `characters`) **par l'`id` de chaque ressource** : la clé n'est jamais recopiée à la main. Un id vide ou en double déclenche un `push_error`. Puis `_validate()` vérifie le contenu et signale chaque problème par un `push_error` (visible dans le débogueur) au lieu d'un plantage en plein combat. Toute recherche d'un id inconnu fait aussi un `push_error`.
   - **`CardDatabase`** : `get_card(id)` ; decks de départ `STARTER_DECKS` (liste d'ids, une entrée par exemplaire), via `get_deck(id)`. Seul le deck `"starter"` existe (10 `pistol`). Validation : coût ≥ 1, au moins un effet, aucun effet vide, decks sans carte inconnue.
-  - **`EnemyDatabase`** : rencontres `ENCOUNTER_GROUPS` via `get_encounter(id)`. Seul `goblin` existe : il remplit toutes les rencontres en attendant d'autres ennemis. Validation : PV max ≥ 1, au moins une action, aucune action vide, rencontres de 1 à `MAX_ENEMIES_PER_ENCOUNTER` (5, les points d'apparition) ennemis connus.
+  - **`EnemyDatabase`** : rencontres `ENCOUNTER_GROUPS` via `get_encounter(id)`. Seul `goblin` existe : il remplit toutes les rencontres en attendant d'autres ennemis. Validation : PV max ≥ 1, au moins une action, chaque action avec au moins un effet et aucun effet vide, rencontres de 1 à `MAX_ENEMIES_PER_ENCOUNTER` (5, les points d'apparition) ennemis connus.
   - **`CharacterDatabase`** : `get_character(id)` ; équipes `TEAMS` via `get_team(id)`. Équipe `"starter"` : `brain`, `muscle`, `driver`. Validation : PV max ≥ 1, équipes de 1 à `MAX_TEAM_SIZE` (3, les points d'apparition) personnages connus, sans doublon. Déclaré dans `project.godot` par chemin (`res://…`), comme `Rng` : l'éditeur pourra le remplacer par un uid.
 
 ### Données (pattern Resource)
 Le contenu du jeu est défini en **données**, pas en code :
 - `CardData` : `id`, `name`, `description`, `cost_value` (= nombre de personnages à mobiliser, 1 par défaut), `target_type` (`ENEMY` par défaut, `ALL_ENEMIES`, `SELF`, `ALLY`, `ALL_ALLIES` : décide du clic qui joue la carte ; nouvelles valeurs toujours ajoutées **à la fin** de l'enum, car les `.tres` stockent l'entier), `texture`, `effects: Array[Effect]` ; `get_display_value()` renvoie la `value` du premier effet (valeur affichée sur la carte).
-- `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[Effect]` (une action = un seul effet ; sa cible `TARGET` est un personnage vivant tiré au hasard et annoncé à l'avance, voir « Intention ennemie ») ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action). `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
+- `EnemyData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut d'`enemy.tscn`, même règle que `CharacterData`), `possible_actions: Array[EnemyAction]` (une action par tour ; la cible de ses effets `TARGET` est un personnage vivant tiré au hasard et annoncé à l'avance, voir « Intention ennemie ») ; `get_next_action(turn_number)` fait tourner les actions en boucle (tour 0 → première action).
+- `EnemyAction` (`scripts/resources/enemy_action.gd`) : `effects: Array[Effect]`, appliqués dans l'ordre comme ceux d'une carte (« Attaque 6 + Défense 4 »), avec l'ennemi comme lanceur et mobilisé et le personnage annoncé comme cible. `execute(source, target)` (target null si aucun effet ne vise personne), `needs_target()` (au moins un effet `TARGET`), `describe(source)` (descriptions des effets jointes par « + »), `get_icon()` (icône du premier effet qui en a une). Dans un `.tres` d'ennemi, chaque action est une sous-ressource `EnemyAction` qui contient ses effets en sous-ressources. `Enemy.plan_next_turn()` lit l'action à l'index `turn_count` puis l'incrémente.
 - `CharacterData` : `id`, `name`, `max_hp`, `texture` (null = sprite par défaut de `character.tscn`). Calquée sur `EnemyData`, sans `possible_actions` / `get_next_action()` : un personnage agit par les cartes du deck commun. `Character.init_character(data)` l'applique au nœud.
 - **Intention ennemie** : `Enemy` affiche au-dessus de lui l'action prévue au prochain tour (« Attaque 10 », « Défense 5 »…, dégâts modificateur compris) et son `icon` si elle en a une, suivie du **personnage visé** (« Attaque 10 → Le Cerveau »). Les nœuds `IntentIcon` / `IntentLabel` sont dans `enemy.tscn` ; mis à jour à chaque `plan_next_turn()`, buff/debuff et changement de cible.
 - **Cible annoncée** : `Enemy.plan_next_turn()` choisit l'action et efface la cible (`planned_target = null`) ; `FightManager._plan_enemy_targets()`, appelé en fin de `_ready()` et dans `_start_player_turn()`, tire pour chaque ennemi dont l'action vise quelqu'un (`Enemy.needs_target()`, c'est-à-dire un effet `TARGET` : `Effect.needs_target()`) un personnage vivant via `Rng.pick()`, et l'annonce avec `set_planned_target()`. L'ennemi écoute le signal `died` de sa cible : si elle meurt, l'annonce est retirée, et `_play_enemy_turn()` tire alors une autre cible au moment d'agir. Les noms affichés viennent de `Combatant.get_display_name()` (redéfini par `Character` et `Enemy` : `data.name`).
@@ -178,7 +179,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 
 ### Ajouter du contenu
 - **Nouvelle carte** : créer un `.tres` de type `CardData` dans `resources/cards/` avec un **`id` unique en snake_case** (avec ses effets en sous-ressources, chacun avec son `recipient`, et son `target_type`), l'ajouter à `CardDatabase.CARD_LIST`, puis à des decks de `STARTER_DECKS`. Lancer le jeu : `_validate()` signale les oublis.
-- **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `resources/enemies/` avec un `id` unique, l'ajouter à `EnemyDatabase.ENEMY_LIST`, puis le référencer dans `ENCOUNTER_GROUPS`.
+- **Nouvel ennemi** : créer un `.tres` `EnemyData` dans `resources/enemies/` avec un `id` unique et ses actions (`EnemyAction`, chacune avec un ou plusieurs effets), l'ajouter à `EnemyDatabase.ENEMY_LIST`, puis le référencer dans `ENCOUNTER_GROUPS`.
 - **Nouveau personnage** : créer un `.tres` `CharacterData` dans `resources/characters/` avec un `id` unique, l'ajouter à `CharacterDatabase.CHARACTER_LIST`, puis à une équipe de `TEAMS`.
 - **Hasard** : toujours via l'autoload `Rng` (voir ci-dessus), pour que la graine rende la partie reproductible.
 - **Nouvel effet** : créer une sous-classe d'`Effect` dans `scripts/resources/effects/` qui redéfinit `apply()`, `describe()` et, si besoin, `_default_recipient()`. Si l'effet demande une nouvelle capacité aux combattants, l'ajouter dans `Combatant`.
@@ -227,7 +228,7 @@ Nœud enfant de `FightManager` qui ne connaît ni l'état du combat ni l'interfa
 5. **Mécaniques de combat** (branche `feat/combat-mechanics`, en cours), sans contenu visible : vérifiées par les tests GUT.
    - Cible ennemie tirée et **annoncée à l'avance** dans l'intention (**fait**).
    - **Cible alliée** (`ALLY`, `ALL_ALLIES`) et **clic droit** pour retirer un personnage de la sélection (**fait**, avec les actions `select` / `deselect` de l'Input Map).
-   - **Actions ennemies à plusieurs effets**.
+   - **Actions ennemies à plusieurs effets** (**fait** : ressource `EnemyAction`).
    - **Textes affichés en français, via `tr()`**.
 6. **`WorldManager`** : ressource `WorldData` par monde, deck du monde en `Array[CardData]` de copies, enchaînement des combats.
 7. **Contenu** (cartes, ennemis, personnages) avec les visuels du propriétaire.
@@ -267,6 +268,6 @@ Liste triée par criticité décroissante. Retirer une ligne dès que le point e
 
 | Crit. | Point |
 |:---:|---|
-| 2 | **Cibles et affichage des effets** : `get_display_value()` ne reflète que le premier effet. Une action ennemie n'a qu'un effet (plusieurs effets décidés, étape 5). |
+| 2 | **Cibles et affichage des effets** : `get_display_value()` ne reflète que le premier effet. |
 | 1 | **Textes affichés** : mélange anglais / français (« End Round », « LOSS », « VICTORY » / « Bouclier », « Énergie »), en dur dans le code. → décidé : tout en français, via `tr()` (étape 5). |
 | 1 | **Divers** : paramètre de shader `active` qui signifie « grisé » ; images placeholder d'origine inconnue (`s_l400.jpg`, `web_700.png`) à ne jamais publier dans une build. |

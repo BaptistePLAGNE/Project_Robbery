@@ -1,7 +1,7 @@
 class_name Enemy extends Combatant
 
 var data: EnemyData
-var current_action: Effect = null
+var current_action: EnemyAction = null
 
 # Personnage visé par l'action prévue, choisi par FightManager au début du
 # tour du joueur et annoncé dans l'intention (null si l'action ne vise
@@ -72,12 +72,12 @@ func _update_intent_ui() -> void:
 		intent_label.set_text("")
 		return
 
-	# L'icône n'est affichée que si l'action en a une (aucune pour l'instant).
-	intent_icon.texture = current_action.icon
-	intent_icon.visible = current_action.icon != null
+	# Icône du premier effet qui en a une (aucune pour l'instant).
+	intent_icon.texture = current_action.get_icon()
+	intent_icon.visible = intent_icon.texture != null
 
-	# Chaque effet décrit son intention (dégâts modificateur compris), suivie
-	# du personnage visé quand il est connu.
+	# Chaque effet de l'action décrit son intention (dégâts modificateur
+	# compris), suivie du personnage visé quand il est connu.
 	var text: String = current_action.describe(self)
 	if planned_target != null:
 		text += " → %s" % planned_target.get_display_name()
@@ -90,7 +90,7 @@ func execute_turn(target: Combatant) -> void:
 	reset_shield()
 	if current_action:
 		# Pour un ennemi, lanceur = mobilisés = lui-même.
-		current_action.execute(self, [self], [target])
+		current_action.execute(self, target)
 	plan_next_turn()
 
 
