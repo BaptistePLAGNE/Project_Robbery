@@ -18,6 +18,7 @@ const TEAMS: Dictionary[String, Array] = {
 
 var characters: Dictionary[String, CharacterData] = {}
 
+
 func _ready() -> void:
 	for character in CHARACTER_LIST:
 		if character.id.is_empty():
@@ -28,12 +29,14 @@ func _ready() -> void:
 			characters[character.id] = character
 	_validate()
 
+
 # Renvoie un personnage par son ID (null si inconnu).
 func get_character(character_id: String) -> CharacterData:
 	if not characters.has(character_id):
 		push_error("CharacterDatabase : personnage inconnu '%s'" % character_id)
 		return null
 	return characters[character_id]
+
 
 # Renvoie les CharacterData d'une équipe.
 func get_team(team_id: String) -> Array[CharacterData]:
@@ -47,6 +50,7 @@ func get_team(team_id: String) -> Array[CharacterData]:
 			result.append(character)
 	return result
 
+
 # Vérifie le contenu : PV positifs, équipes de 1 à MAX_TEAM_SIZE
 # personnages connus, sans doublon.
 func _validate() -> void:
@@ -56,9 +60,24 @@ func _validate() -> void:
 	for team_id: String in TEAMS:
 		var team: Array = TEAMS[team_id]
 		if team.is_empty() or team.size() > MAX_TEAM_SIZE:
-			push_error("CharacterDatabase : l'équipe '%s' a %d personnages (1 à %d)" % [team_id, team.size(), MAX_TEAM_SIZE])
+			push_error(
+				(
+					"CharacterDatabase : l'équipe '%s' a %d personnages (1 à %d)"
+					% [team_id, team.size(), MAX_TEAM_SIZE]
+				)
+			)
 		for character_id: String in team:
 			if not characters.has(character_id):
-				push_error("CharacterDatabase : personnage inconnu '%s' dans l'équipe '%s'" % [character_id, team_id])
+				push_error(
+					(
+						"CharacterDatabase : personnage inconnu '%s' dans l'équipe '%s'"
+						% [character_id, team_id]
+					)
+				)
 			elif team.count(character_id) > 1:
-				push_error("CharacterDatabase : '%s' en double dans l'équipe '%s'" % [character_id, team_id])
+				push_error(
+					(
+						"CharacterDatabase : '%s' en double dans l'équipe '%s'"
+						% [character_id, team_id]
+					)
+				)

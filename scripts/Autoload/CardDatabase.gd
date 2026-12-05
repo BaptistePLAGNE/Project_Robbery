@@ -13,11 +13,23 @@ const CARD_LIST: Array[CardData] = [
 # Decks de départ : liste d'ids de cartes (une entrée = un exemplaire).
 # Seul le Pistolet existe pour l'instant.
 const STARTER_DECKS: Dictionary[String, Array] = {
-	"starter": ["pistol", "pistol", "pistol", "pistol", "pistol",
-		"pistol", "pistol", "pistol", "pistol", "pistol"],
+	"starter":
+	[
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol",
+		"pistol"
+	],
 }
 
 var cards: Dictionary[String, CardData] = {}
+
 
 func _ready() -> void:
 	for card in CARD_LIST:
@@ -29,12 +41,14 @@ func _ready() -> void:
 			cards[card.id] = card
 	_validate()
 
+
 # Renvoie une carte par son ID (null si inconnue).
 func get_card(card_id: String) -> CardData:
 	if not cards.has(card_id):
 		push_error("CardDatabase : carte inconnue '%s'" % card_id)
 		return null
 	return cards[card_id]
+
 
 # Renvoie le contenu d'un deck de départ (une entrée par exemplaire).
 func get_deck(deck_id: String) -> Array[CardData]:
@@ -48,12 +62,15 @@ func get_deck(deck_id: String) -> Array[CardData]:
 			result.append(card)
 	return result
 
+
 # Vérifie le contenu : effets présents et non vides, coût positif, decks
 # qui ne référencent que des cartes existantes.
 func _validate() -> void:
 	for card: CardData in cards.values():
 		if card.cost_value < 1:
-			push_error("CardDatabase : '%s' a un coût de %d (minimum 1)" % [card.id, card.cost_value])
+			push_error(
+				"CardDatabase : '%s' a un coût de %d (minimum 1)" % [card.id, card.cost_value]
+			)
 		if card.effects.is_empty():
 			push_error("CardDatabase : '%s' n'a aucun effet" % card.id)
 		if card.effects.has(null):
@@ -61,4 +78,6 @@ func _validate() -> void:
 	for deck_id: String in STARTER_DECKS:
 		for card_id: String in STARTER_DECKS[deck_id]:
 			if not cards.has(card_id):
-				push_error("CardDatabase : carte inconnue '%s' dans le deck '%s'" % [card_id, deck_id])
+				push_error(
+					"CardDatabase : carte inconnue '%s' dans le deck '%s'" % [card_id, deck_id]
+				)

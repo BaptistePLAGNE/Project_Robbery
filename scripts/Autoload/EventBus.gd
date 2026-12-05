@@ -17,4 +17,4 @@ signal character_pressed(character: Character)
 
 signal enemy_pressed(enemy: Enemy)
 
-signal end_turn_pressed()
+signal end_turn_pressed

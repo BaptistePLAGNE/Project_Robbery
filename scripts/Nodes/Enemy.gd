@@ -1,20 +1,23 @@
 class_name Enemy extends Combatant
 
+var data: EnemyData
+var current_action: Effect = null
+
+# Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
+var turn_count: int = 0
+
 @onready var enemy_image: Sprite2D = $EnemyImage
+
 # Intention : action prévue au prochain tour, affichée au-dessus de l'ennemi.
 @onready var intent_icon: Sprite2D = $IntentIcon
 @onready var intent_label: Label = $IntentLabel
 
-var data: EnemyData
-
-var current_action: Effect = null
-# Nombre d'actions déjà planifiées : sert d'index dans possible_actions.
-var turn_count: int = 0
 
 func _ready() -> void:
 	super()
 	# Les dégâts annoncés incluent le modificateur d'attaque.
 	attack_modifier_changed.connect(func(_value: int) -> void: _update_intent_ui())
+
 
 func init_enemy(enemy_data: EnemyData) -> void:
 	data = enemy_data
@@ -24,12 +27,14 @@ func init_enemy(enemy_data: EnemyData) -> void:
 		enemy_image.texture = data.texture
 	plan_next_turn()
 
+
 # Prépare l'action du prochain tour. On lit l'index AVANT de l'incrémenter :
 # la première action planifiée (dans init_enemy) est donc possible_actions[0].
 func plan_next_turn() -> void:
 	current_action = data.get_next_action(turn_count)
 	turn_count += 1
 	_update_intent_ui()
+
 
 func _update_intent_ui() -> void:
 	if not current_action:
@@ -44,6 +49,7 @@ func _update_intent_ui() -> void:
 	# Chaque effet décrit son intention (dégâts modificateur compris).
 	intent_label.set_text(current_action.describe(self))
 
+
 func execute_turn(target: Combatant) -> void:
 	# Début du tour de l'ennemi : son bouclier disparaît avant qu'il n'agisse
 	# (même règle que les personnages au début du tour du joueur).
@@ -52,6 +58,7 @@ func execute_turn(target: Combatant) -> void:
 		# Pour un ennemi, lanceur = mobilisés = lui-même.
 		current_action.execute(self, [self], [target])
 	plan_next_turn()
+
 
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if event is InputEventMouseButton:

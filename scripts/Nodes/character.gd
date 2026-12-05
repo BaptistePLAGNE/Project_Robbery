@@ -1,13 +1,12 @@
 class_name Character extends Combatant
 
-@onready var character_image: Sprite2D = $CharacterImage
-
 # false une fois mobilisé ce tour (le personnage passe en niveaux de gris).
 var available: bool = true
-
 var data: CharacterData
 
-# Initialise le personnage à partir de ses données.
+@onready var character_image: Sprite2D = $CharacterImage
+
+
 func init_character(character_data: CharacterData) -> void:
 	data = character_data
 	setup_stats(data.max_hp)
@@ -15,11 +14,13 @@ func init_character(character_data: CharacterData) -> void:
 	if data.texture != null:
 		character_image.texture = data.texture
 
+
 # Mobilisé (false) ou de nouveau disponible (true) ; le shader grise le
 # personnage indisponible.
 func set_available(value: bool) -> void:
 	available = value
 	character_image.material.set_shader_parameter("active", not value)
+
 
 func _on_area_2d_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if event is InputEventMouseButton:

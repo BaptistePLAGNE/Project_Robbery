@@ -17,8 +17,10 @@ enum CombatState { PLAYER_TURN, ENEMY_TURN, VICTORY, DEFEAT }
 
 # Taille de la main au début de chaque tour du joueur.
 const HAND_SIZE: int = 5
+
 # Pause entre les actions de deux ennemis.
 const ENEMY_ACTION_DELAY: float = 0.5
+
 # Durée d'affichage du résultat avant fight_end.
 const END_FIGHT_DELAY: float = 1.0
 
@@ -26,6 +28,10 @@ const END_FIGHT_DELAY: float = 1.0
 @export var team_id: String = "starter"
 @export var encounter_id: String = "act1_easy_1"
 @export var deck_id: String = "starter"
+
+var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
+var character_scene: PackedScene = preload("res://scenes/Character.tscn")
+var state: CombatState = CombatState.PLAYER_TURN
 
 @onready var enemy_spawn_points: Node2D = $EnemySpawnPoints
 @onready var character_spawn_points: Node2D = $CharacterSpawnPoints
@@ -35,10 +41,6 @@ const END_FIGHT_DELAY: float = 1.0
 @onready var combat_ui: CombatUI = $UI/CombatUI
 @onready var selection: PlayerSelection = $PlayerSelection
 
-var enemy_scene: PackedScene = preload("res://scenes/Enemy.tscn")
-var character_scene: PackedScene = preload("res://scenes/Character.tscn")
-
-var state: CombatState = CombatState.PLAYER_TURN
 
 func _ready() -> void:
 	EventBus.card_pressed.connect(_on_card_pressed)
@@ -57,7 +59,9 @@ func _ready() -> void:
 	# Aligne l'interface (bouton « Fin de tour ») sur l'état initial.
 	_set_state(CombatState.PLAYER_TURN)
 
+
 # --- Apparition ---
+
 
 func _spawn_enemies(id: String) -> void:
 	var enemy_datas: Array[EnemyData] = EnemyDatabase.get_encounter(id)
@@ -68,6 +72,7 @@ func _spawn_enemies(id: String) -> void:
 		new_enemy.init_enemy(enemy_datas[i])
 		new_enemy.global_position = spawn_points[i].global_position
 
+
 func _spawn_team(id: String) -> void:
 	var team: Array[CharacterData] = CharacterDatabase.get_team(id)
 	var spawn_points: Array[Node] = character_spawn_points.get_children()
@@ -77,7 +82,9 @@ func _spawn_team(id: String) -> void:
 		new_character.init_character(team[i])
 		new_character.global_position = spawn_points[i].global_position
 
+
 # --- Combattants vivants ---
+
 
 # Personnages encore en vie (un mort reste enfant du conteneur jusqu'à la
 # fin de l'image, à cause de queue_free : on teste is_alive).
@@ -88,6 +95,7 @@ func _get_alive_characters() -> Array[Character]:
 			alive.append(character)
 	return alive
 
+
 # Ennemis encore en vie (même remarque que _get_alive_characters()).
 func _get_alive_enemies() -> Array[Enemy]:
 	var alive: Array[Enemy] = []
@@ -96,25 +104,32 @@ func _get_alive_enemies() -> Array[Enemy]:
 			alive.append(enemy)
 	return alive
 
+
 func _count_available_characters() -> int:
 	return _get_alive_characters().filter(func(c: Character) -> bool: return c.available).size()
 
+
 # --- Interface ---
+
 
 # Énergie = personnages vivants encore disponibles ce tour.
 func _update_energy() -> void:
 	combat_ui.update_energy(_count_available_characters(), _get_alive_characters().size())
 
+
 # Message rouge non bloquant tant que la sélection ne permet pas de jouer.
 func _update_selection_hint() -> void:
 	combat_ui.set_selection_hint(selection.get_hint(_count_available_characters()))
 
+
 # --- Actions du joueur ---
+
 
 func _on_card_pressed(card: Card) -> void:
 	if state != CombatState.PLAYER_TURN:
 		return
 	selection.toggle_card(card)
+
 
 # Ajoute ou retire le personnage de la sélection (plusieurs personnages
 # peuvent être mobilisés pour une carte).
@@ -126,6 +141,7 @@ func _on_character_pressed(character: Character) -> void:
 		_play_selected_card([character])
 		return
 	selection.toggle_character(character)
+
 
 # Clic sur un ennemi : joue la carte si elle vise un ou tous les ennemis.
 func _on_enemy_pressed(enemy: Enemy) -> void:
@@ -141,6 +157,7 @@ func _on_enemy_pressed(enemy: Enemy) -> void:
 			# Carte « soi-même » : elle se joue en cliquant sur le lanceur.
 			return
 	_play_selected_card(targets)
+
 
 # Joue la carte sélectionnée sur les cibles données (déjà choisies selon son
 # target_type). À n'appeler que si selection.is_card_playable(). Le premier
@@ -160,6 +177,7 @@ func _play_selected_card(targets: Array[Combatant]) -> void:
 	_update_energy()
 	_test_end_fight()
 
+
 func _on_end_turn_pressed() -> void:
 	# Verrou de tour : un second clic pendant le tour ennemi est ignoré.
 	if state != CombatState.PLAYER_TURN:
@@ -174,7 +192,9 @@ func _on_end_turn_pressed() -> void:
 		return
 	_start_player_turn()
 
+
 # --- Tours ---
+
 
 # Chaque ennemi vivant joue son action sur un personnage vivant au hasard.
 func _play_enemy_turn() -> void:
@@ -185,6 +205,7 @@ func _play_enemy_turn() -> void:
 			break
 		enemy.execute_turn(Rng.pick(alive_characters))
 		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+
 
 # Début du tour du joueur : main complétée, personnages de nouveau
 # disponibles et boucliers remis à zéro (le bouclier ne protège que pendant
@@ -197,6 +218,7 @@ func _start_player_turn() -> void:
 	_update_energy()
 	_set_state(CombatState.PLAYER_TURN)
 
+
 # Complète la main jusqu'à HAND_SIZE (moins si pioche et défausse sont vides).
 func _refill_hand() -> void:
 	var cards_to_draw: int = HAND_SIZE - combat_ui.hand.get_child_count()
@@ -204,15 +226,20 @@ func _refill_hand() -> void:
 		if not combat_ui.hand.draw_card():
 			break
 
+
 # --- États et fin de combat ---
+
 
 # Change l'état du combat et synchronise l'interface (bouton « Fin de tour »).
 func _set_state(new_state: CombatState) -> void:
 	if state == CombatState.VICTORY or state == CombatState.DEFEAT:
-		push_warning("Transition anormale : changement d'état depuis %s" % CombatState.keys()[state])
+		push_warning(
+			"Transition anormale : changement d'état depuis %s" % CombatState.keys()[state]
+		)
 		return
 	state = new_state
 	combat_ui.set_end_turn_enabled(state == CombatState.PLAYER_TURN)
+
 
 # Teste la fin du combat. Renvoie true si le combat est terminé (VICTORY ou
 # DEFEAT), y compris s'il l'était déjà : l'appelant doit alors s'arrêter.
@@ -231,6 +258,7 @@ func _test_end_fight() -> bool:
 	_set_state(result)
 	_finish_fight(result)
 	return true
+
 
 # Laisse le résultat affiché, puis émet fight_end. Si personne n'écoute
 # (combat lancé seul, sans World_Manager), le jeu se ferme.

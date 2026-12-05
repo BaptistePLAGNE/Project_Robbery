@@ -11,8 +11,10 @@ extends Node
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+
 func _ready() -> void:
 	start_run(_seed_from_command_line())
+
 
 # Démarre une partie avec cette graine (null = graine aléatoire). Le futur
 # World_Manager l'appellera au début de chaque partie. Une graine peut être
@@ -24,18 +26,22 @@ func start_run(new_seed: Variant = null) -> void:
 		_rng.seed = new_seed
 	print("Graine de la partie : %d" % get_seed())
 
+
 func get_seed() -> int:
 	return _rng.seed
+
 
 # Entier entre from et to inclus.
 func randi_range(from: int, to: int) -> int:
 	return _rng.randi_range(from, to)
+
 
 # Élément au hasard (null si le tableau est vide).
 func pick(array: Array) -> Variant:
 	if array.is_empty():
 		return null
 	return array[_rng.randi_range(0, array.size() - 1)]
+
 
 # Mélange le tableau sur place (Fisher-Yates).
 func shuffle(array: Array) -> void:
@@ -44,6 +50,7 @@ func shuffle(array: Array) -> void:
 		var tmp: Variant = array[i]
 		array[i] = array[j]
 		array[j] = tmp
+
 
 # --seed=N passé après « -- » sur la ligne de commande, sinon null.
 func _seed_from_command_line() -> Variant:
