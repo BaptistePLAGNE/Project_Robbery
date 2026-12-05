@@ -103,4 +103,4 @@ func _on_hp_changed(new_hp: int, _max_hp: int) -> void:
 
 
 func _on_shield_changed(new_shield: int) -> void:
-	shield_label.set_text("Bouclier : %d" % new_shield)
+	shield_label.set_text(tr("Bouclier : %d") % new_shield)

@@ -114,22 +114,23 @@ func is_target_click(character: Character) -> bool:
 func get_hint(available: int) -> String:
 	if card == null:
 		return ""
+	var card_name: String = tr(card.data.name)
 	var cost: int = card.data.cost_value
 	var selected: int = characters.size()
 	if available < cost:
 		return (
-			"Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))"
-			% [card.data.name, cost, available]
+			tr("Pas assez de personnages disponibles : « %s » en demande %d (%d disponible(s))")
+			% [card_name, cost, available]
 		)
 	if selected < cost:
 		return (
-			"Sélectionnez encore %d personnage(s) pour jouer « %s »"
-			% [cost - selected, card.data.name]
+			tr("Sélectionnez encore %d personnage(s) pour jouer « %s »")
+			% [cost - selected, card_name]
 		)
 	if selected > cost:
 		return (
-			"Trop de personnages : retirez-en %d (clic droit) pour jouer « %s »"
-			% [selected - cost, card.data.name]
+			tr("Trop de personnages : retirez-en %d (clic droit) pour jouer « %s »")
+			% [selected - cost, card_name]
 		)
 	return _get_target_hint()
 
@@ -137,11 +138,15 @@ func get_hint(available: int) -> String:
 # Sélection complète : rappelle comment jouer une carte qui vise un
 # personnage (vide pour les cartes qui visent un ennemi, déjà évidentes).
 func _get_target_hint() -> String:
+	var card_name: String = tr(card.data.name)
 	match card.data.target_type:
 		CardData.TargetType.SELF:
-			return "Cliquez sur %s pour jouer « %s »" % [get_caster().data.name, card.data.name]
+			return (
+				tr("Cliquez sur %s pour jouer « %s »")
+				% [get_caster().get_display_name(), card_name]
+			)
 		CardData.TargetType.ALLY:
-			return "Cliquez sur le personnage à cibler avec « %s »" % card.data.name
+			return tr("Cliquez sur le personnage à cibler avec « %s »") % card_name
 		CardData.TargetType.ALL_ALLIES:
-			return "Cliquez sur un personnage pour jouer « %s » sur toute l'équipe" % card.data.name
+			return tr("Cliquez sur un personnage pour jouer « %s » sur toute l'équipe") % card_name
 	return ""

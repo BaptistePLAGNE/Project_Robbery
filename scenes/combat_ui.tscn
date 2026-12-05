@@ -26,7 +26,7 @@ offset_left = -143.0
 offset_top = -48.0
 offset_right = -10.0
 offset_bottom = -10.0
-text = "End Round"
+text = "Fin de tour"
 
 [node name="HandManager" parent="." unique_id=1376809505 instance=ExtResource("2_fmhf8")]
 layout_mode = 1

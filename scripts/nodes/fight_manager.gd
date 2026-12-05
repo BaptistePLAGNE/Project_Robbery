@@ -291,10 +291,10 @@ func _test_end_fight() -> bool:
 	var result: CombatState
 	if _get_alive_characters().is_empty():
 		result = CombatState.DEFEAT
-		end_fight_label.set_text("LOSS")
+		end_fight_label.set_text(tr("DÉFAITE"))
 	elif _get_alive_enemies().is_empty():
 		result = CombatState.VICTORY
-		end_fight_label.set_text("VICTORY")
+		end_fight_label.set_text(tr("VICTOIRE"))
 	else:
 		return false
 	_set_state(result)

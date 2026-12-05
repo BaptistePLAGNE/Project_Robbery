@@ -25,7 +25,7 @@ func _ready() -> void:
 
 
 func get_display_name() -> String:
-	return data.name
+	return tr(data.name)
 
 
 func init_enemy(enemy_data: EnemyData) -> void:

@@ -16,7 +16,7 @@ func init_character(character_data: CharacterData) -> void:
 
 
 func get_display_name() -> String:
-	return data.name
+	return tr(data.name)
 
 
 # Mobilisé (false) ou de nouveau disponible (true) ; le shader grise le

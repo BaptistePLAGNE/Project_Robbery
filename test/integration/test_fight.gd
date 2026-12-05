@@ -87,6 +87,7 @@ func test_victoire() -> void:
 	await _play_pistol(team[0])
 	await _play_pistol(team[1])
 	assert_eq(fight.state, FightManager.CombatState.VICTORY)
+	assert_eq(fight.end_fight_label.text, "VICTOIRE")
 	await wait_seconds(FightManager.END_FIGHT_DELAY + 0.2)
 	assert_eq(results, [FightManager.CombatState.VICTORY])
 
@@ -96,6 +97,7 @@ func test_defaite_et_etat_terminal() -> void:
 		character.take_damage(character.max_hp)
 	assert_true(fight._test_end_fight())
 	assert_eq(fight.state, FightManager.CombatState.DEFEAT)
+	assert_eq(fight.end_fight_label.text, "DÉFAITE")
 	# Plus aucune transition depuis un état terminal.
 	fight._set_state(FightManager.CombatState.PLAYER_TURN)
 	assert_eq(fight.state, FightManager.CombatState.DEFEAT)

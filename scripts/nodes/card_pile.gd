@@ -59,7 +59,7 @@ func set_count(count: int) -> void:
 		for i in range(nb_layers - 1, -1, -1):
 			_layers_root.add_child(_make_layer(layer_offset * i, false))
 
-	_count_label.set_text("%s : %d" % [pile_name, count])
+	_count_label.set_text(tr("%s : %d") % [tr(pile_name), count])
 
 
 func _make_layer(offset: Vector2, empty: bool) -> Panel:
